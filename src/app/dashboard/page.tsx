@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { AnalysisView, type AnalysisResult } from '@/components/dashboard/analysis-view';
 import { MasteringControls } from '@/components/dashboard/mastering-controls';
 import { PlayerControls } from '@/components/dashboard/player-controls';
@@ -8,7 +8,6 @@ import { UploadCard } from '@/components/dashboard/upload-card';
 import { useToast } from '@/hooks/use-toast';
 import type { MasterTrackWithPresetsInput } from '@/ai/flows/master-track-with-presets';
 import { analyzeTrackAction } from '@/app/actions/analyze';
-import { masterTrackAction } from '@/app/actions/master';
 
 export default function DashboardPage() {
   const [track, setTrack] = useState<File | null>(null);
@@ -21,6 +20,7 @@ export default function DashboardPage() {
   const { toast } = useToast();
   
   const uploadFormRef = useRef<HTMLFormElement>(null);
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
 
   const handleUpload = async (file: File) => {
@@ -59,15 +59,15 @@ export default function DashboardPage() {
         }
       });
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "Не вдалося проаналізувати трек.";
-      console.error("Analysis error:", error);
-      toast({
-        title: "Помилка аналізу",
-        description: errorMessage,
-        variant: "destructive",
-      });
-      setTrack(null);
-      setTrackUrl(null);
+       const errorMessage = error instanceof Error ? error.message : "Не вдалося проаналізувати трек.";
+       console.error("Analysis error:", error);
+       toast({
+         title: "Помилка аналізу",
+         description: errorMessage,
+         variant: "destructive",
+       });
+       setTrack(null);
+       setTrackUrl(null);
     } finally {
       setIsLoading(false);
       if(uploadFormRef.current) {
@@ -76,6 +76,41 @@ export default function DashboardPage() {
     }
   };
 
+  const pollJobStatus = async (jobId: string) => {
+    try {
+        const response = await fetch(`/api/master?jobId=${jobId}`);
+        if (!response.ok) {
+            // Stop polling on server error, but don't show a toast for every poll attempt
+            console.error(`Polling failed: ${response.statusText}`);
+            return;
+        }
+
+        const data = await response.json();
+
+        if (data.status === 'completed') {
+            setIsMastering(false);
+            if (pollingIntervalRef.current) {
+                clearInterval(pollingIntervalRef.current);
+                pollingIntervalRef.current = null;
+            }
+            setMasteredTrackUrl(data.result.masteredAudioDataUri);
+            toast({ title: "Успіх!", description: "Трек успішно оброблено." });
+        } else if (data.status === 'failed') {
+            setIsMastering(false);
+            if (pollingIntervalRef.current) {
+                clearInterval(pollingIntervalRef.current);
+                pollingIntervalRef.current = null;
+            }
+            toast({ title: "Помилка мастерингу", description: data.error || "Невідома помилка під час обробки.", variant: "destructive" });
+        }
+        // If status is 'processing', do nothing and let the interval poll again.
+    } catch (error) {
+        console.error("Error polling job status:", error);
+        // Don't show toast here to avoid spamming on network issues
+    }
+  };
+
+
   const handleMastering = async (preset: MasterTrackWithPresetsInput['preset']) => {
     if (!track) {
         toast({ title: "Помилка", description: "Спочатку завантажте аудіофайл.", variant: "destructive" });
@@ -83,24 +118,56 @@ export default function DashboardPage() {
     }
     setIsMastering(true);
     setMasteredTrackUrl(null);
-    toast({ title: "Початок мастерингу...", description: `Трек відправлено на обробку з пресетом ${preset}. Це може зайняти хвилину.` });
+    
 
     const formData = new FormData();
     formData.append('track', track);
     formData.append('preset', preset);
 
     try {
-        const result = await masterTrackAction(formData);
-        setMasteredTrackUrl(result.masteredAudioDataUri);
-        toast({ title: "Успіх!", description: "Трек успішно оброблено." });
+        const response = await fetch('/api/master', {
+            method: 'POST',
+            body: formData,
+        });
+
+        if (!response.ok) {
+             let errorText = `Server error: ${response.statusText}`;
+            try {
+                const errorJson = await response.json();
+                errorText = errorJson.error || errorText;
+            } catch (e) {
+                // Not a JSON response
+            }
+            throw new Error(errorText);
+        }
+
+        const { jobId } = await response.json();
+        toast({ title: "Завдання в черзі", description: `Мастеринг розпочато. Ваш ID завдання: ${jobId}` });
+        
+        // Start polling
+        if (pollingIntervalRef.current) {
+            clearInterval(pollingIntervalRef.current);
+        }
+        pollingIntervalRef.current = setInterval(() => {
+            pollJobStatus(jobId);
+        }, 3000);
+
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : "Не вдалося запустити завдання на мастеринг.";
         console.error("Mastering start error:", error);
         toast({ title: "Помилка запуску", description: errorMessage, variant: "destructive" });
-    } finally {
         setIsMastering(false);
     }
   };
+
+  useEffect(() => {
+    // Cleanup polling on component unmount
+    return () => {
+        if (pollingIntervalRef.current) {
+            clearInterval(pollingIntervalRef.current);
+        }
+    };
+  }, []);
 
   const handleReferenceUpload = (file: File) => {
     if (file && file.size > 0) {
