@@ -164,7 +164,8 @@ export default function DashboardPage() {
           const errorJson = await response.json();
           errorText = errorJson.error || errorText;
         } catch (e) {
-          // Ignore if response is not json
+          const responseText = await response.text();
+          errorText = responseText || errorText;
         }
         throw new Error(errorText);
       }

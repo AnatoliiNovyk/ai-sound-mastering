@@ -53,8 +53,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ jobId });
   } catch (error) {
     console.error('Error handling POST request:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Error processing request.';
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    let errorMessage = error instanceof Error ? error.message : 'Error processing request.';
+    let status = 500;
+    
+    // Check for specific service unavailable error
+    if (errorMessage.includes('503') && errorMessage.includes('Service Unavailable')) {
+        status = 503;
+        errorMessage = 'Модель перевантажена. Будь ласка, спробуйте пізніше.';
+    }
+
+    return new Response(errorMessage, { status });
   }
 }
 
