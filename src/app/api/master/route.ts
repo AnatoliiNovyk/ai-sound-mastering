@@ -57,12 +57,12 @@ export async function POST(req: NextRequest) {
     let status = 500;
     
     // Check for specific service unavailable error
-    if (errorMessage.includes('503') && errorMessage.includes('Service Unavailable')) {
+    if (typeof errorMessage === 'string' && errorMessage.includes('503') && errorMessage.includes('Service Unavailable')) {
         status = 503;
         errorMessage = 'Модель перевантажена. Будь ласка, спробуйте пізніше.';
     }
 
-    return new Response(errorMessage, { status });
+    return NextResponse.json({ error: errorMessage }, { status });
   }
 }
 

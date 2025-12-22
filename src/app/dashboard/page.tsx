@@ -161,11 +161,11 @@ export default function DashboardPage() {
       if (!response.ok) {
         let errorText = 'Не вдалося розпочати мастеринг.';
         try {
-          const errorJson = await response.json();
-          errorText = errorJson.error || errorText;
+            const errorJson = await response.json();
+            errorText = errorJson.error || errorText;
         } catch (e) {
-          const responseText = await response.text();
-          errorText = responseText || errorText;
+            // Fallback for non-JSON responses
+            errorText = await response.text();
         }
         throw new Error(errorText);
       }
