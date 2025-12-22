@@ -20,7 +20,6 @@ import {
 import { Label } from '@/components/ui/label';
 import { UploadCloud, Layers, Loader2, FileMusic, X, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { fileToDataUri } from '@/lib/file-utils';
 
 export default function AtmosPage() {
     const [stems, setStems] = useState<File[]>([]);
