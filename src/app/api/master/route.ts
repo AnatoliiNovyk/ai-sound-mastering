@@ -16,7 +16,7 @@ const jobStore: Map<
   {status: 'processing' | 'completed' | 'failed'; url?: string; error?: string}
 > = new Map();
 
-// Helper to process the mastering job
+// Helper to process the mastering job in the background
 const processMasteringJob = async (
   jobId: string,
   audioFile: File,
@@ -29,13 +29,10 @@ const processMasteringJob = async (
 
     const result = await masterTrackWithPresets({audioDataUri, preset});
     jobStore.set(jobId, {status: 'completed', url: result.masteredAudioDataUri});
-    return {status: 'completed', url: result.masteredAudioDataUri};
   } catch (error) {
     console.error(`Job ${jobId} failed:`, error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     jobStore.set(jobId, {status: 'failed', error: errorMessage});
-    // Re-throw to be caught by the POST handler
-    throw error;
   }
 };
 
@@ -57,9 +54,9 @@ export async function POST(req: NextRequest) {
     jobStore.set(jobId, {status: 'processing'});
 
     // Process in the background, don't block the response
-    const result = await processMasteringJob(jobId, audioFile, preset);
+    processMasteringJob(jobId, audioFile, preset);
 
-    return NextResponse.json(result);
+    return NextResponse.json({ jobId });
   } catch (error) {
     console.error('Error handling POST request:', error);
     const errorMessage = error instanceof Error ? error.message : 'Error processing request.';
