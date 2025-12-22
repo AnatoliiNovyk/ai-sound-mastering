@@ -18,6 +18,16 @@ export default function DashboardPage() {
   const [masteredTrackUrl, setMasteredTrackUrl] = useState<string | null>(null);
   const [referenceTrackUrl, setReferenceTrackUrl] = useState<string | null>(null);
   const { toast } = useToast();
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    // Cleanup interval on component unmount
+    return () => {
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+      }
+    };
+  }, []);
 
   const handleUpload = async (file: File) => {
     if (!file || file.size === 0) {
@@ -83,6 +93,44 @@ export default function DashboardPage() {
     }
   };
 
+  const pollJobStatus = (jobId: string) => {
+    pollingIntervalRef.current = setInterval(async () => {
+      try {
+        const response = await fetch(`/api/master?jobId=${jobId}`);
+        if (!response.ok) {
+          // Stop polling on server error
+          throw new Error('Server error while checking job status');
+        }
+        const data = await response.json();
+
+        if (data.status === 'completed') {
+          if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
+          setIsMastering(false);
+          setMasteredTrackUrl(data.url);
+          toast({
+            title: 'Успіх!',
+            description: 'Трек успішно оброблено.',
+          });
+        } else if (data.status === 'failed') {
+          if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
+          setIsMastering(false);
+          throw new Error(data.error || 'Mastering failed');
+        }
+        // If 'processing', continue polling
+      } catch (error) {
+        if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
+        setIsMastering(false);
+        const errorMessage = error instanceof Error ? error.message : 'Не вдалося виконати мастеринг.';
+        console.error('Mastering poll error:', error);
+        toast({
+          title: 'Помилка мастерингу',
+          description: errorMessage,
+          variant: 'destructive',
+        });
+      }
+    }, 3000);
+  };
+
   const handleMastering = async (preset: MasterTrackWithPresetsInput['preset']) => {
     if (!track) {
       toast({
@@ -96,8 +144,8 @@ export default function DashboardPage() {
     setIsMastering(true);
     setMasteredTrackUrl(null);
     toast({
-      title: 'Мастеринг розпочато...',
-      description: 'Це може зайняти деякий час.',
+      title: 'Завдання надіслано...',
+      description: 'Мастеринг виконується у фоновому режимі.',
     });
   
     const formData = new FormData();
@@ -111,7 +159,7 @@ export default function DashboardPage() {
       });
   
       if (!response.ok) {
-        let errorText = 'Не вдалося виконати мастеринг.';
+        let errorText = 'Не вдалося розпочати мастеринг.';
         try {
           const errorJson = await response.json();
           errorText = errorJson.error || errorText;
@@ -121,25 +169,23 @@ export default function DashboardPage() {
         throw new Error(errorText);
       }
   
-      const result = await response.json();
-      setMasteredTrackUrl(result.masteredAudioDataUri);
-
-      toast({
-        title: 'Успіх!',
-        description: 'Трек успішно оброблено.',
-      });
+      const { jobId } = await response.json();
+      if (jobId) {
+        pollJobStatus(jobId);
+      } else {
+        throw new Error('Не вдалося отримати ID завдання.');
+      }
 
     } catch (error) {
       const errorMessage =
-        error instanceof Error ? error.message : 'Не вдалося виконати мастеринг.';
-      console.error('Mastering error:', error);
+        error instanceof Error ? error.message : 'Не вдалося розпочати мастеринг.';
+      console.error('Mastering start error:', error);
       toast({
-        title: 'Помилка мастерингу',
+        title: 'Помилка запуску',
         description: errorMessage,
         variant: 'destructive',
       });
-    } finally {
-        setIsMastering(false);
+      setIsMastering(false);
     }
   };
   
@@ -185,3 +231,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+```
