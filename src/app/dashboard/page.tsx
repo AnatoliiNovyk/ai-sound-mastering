@@ -14,7 +14,7 @@ export default function DashboardPage() {
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isMastering, setIsMastering] = useState(false);
-  const [masteredAudioUrl, setMasteredAudioUrl] = useState<string | null>(null);
+  const [masteredTrackUrl, setMasteredTrackUrl] = useState<string | null>(null);
   const [referenceTrackUrl, setReferenceTrackUrl] = useState<string | null>(null);
   const { toast } = useToast();
 
@@ -25,7 +25,7 @@ export default function DashboardPage() {
 
     setIsLoading(true);
     setAnalysisResult(null);
-    setMasteredAudioUrl(null); 
+    setMasteredTrackUrl(null); 
     setReferenceTrackUrl(null);
 
     const formData = new FormData();
@@ -84,11 +84,12 @@ export default function DashboardPage() {
         });
         
         if (!response.ok) {
-          throw new Error(`Server error: ${response.statusText}`);
+          const errorData = await response.json();
+          throw new Error(errorData.error || `Server error: ${response.statusText}`);
         }
 
         const result = await response.json();
-        setMasteredAudioUrl(result.masteredAudioUrl);
+        setMasteredTrackUrl(result.masteredAudioUrl);
         toast({ title: "Успіх!", description: `Трек оброблено з пресетом ${preset}.` });
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : "Не вдалося обробити трек.";
@@ -133,7 +134,7 @@ export default function DashboardPage() {
         <PlayerControls 
           trackName={track.name} 
           originalUrl={trackUrl}
-          masteredUrl={masteredAudioUrl}
+          masteredUrl={masteredTrackUrl}
           referenceUrl={referenceTrackUrl}
         />
       </div>

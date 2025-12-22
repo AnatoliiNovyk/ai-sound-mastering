@@ -28,7 +28,7 @@ const MasterTrackWithPresetsInputSchema = z.object({
 export type MasterTrackWithPresetsInput = z.infer<typeof MasterTrackWithPresetsInputSchema>;
 
 const MasterTrackWithPresetsOutputSchema = z.object({
-  masteredAudioUrl: z.string().describe('The data URI of the mastered audio file.'),
+  masteredAudioDataUri: z.string().describe('The data URI of the mastered audio file.'),
 });
 export type MasterTrackWithPresetsOutput = z.infer<typeof MasterTrackWithPresetsOutputSchema>;
 
