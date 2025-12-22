@@ -44,7 +44,6 @@ export async function generateDolbyAtmosMaster(
   return generateDolbyAtmosMasterFlow(input);
 }
 
-// This prompt is currently unused because the flow is mocked.
 const prompt = ai.definePrompt({
   name: 'generateDolbyAtmosMasterPrompt',
   input: {schema: GenerateDolbyAtmosMasterInputSchema},
@@ -64,14 +63,8 @@ const generateDolbyAtmosMasterFlow = ai.defineFlow(
     outputSchema: GenerateDolbyAtmosMasterOutputSchema,
   },
   async input => {
-    // Simulate a long-running mastering process
-    await new Promise(resolve => setTimeout(resolve, 5000));
-
-    // In a real scenario, this would return actual mastered files.
-    // For now, we return the first stem as a placeholder for both outputs.
-    return {
-      atmosMaster: input.stemsDataUris[0],
-      stereoDownmix: input.stemsDataUris[0],
-    };
+    // This now makes a real call to the AI model to perform Atmos mastering.
+    const {output} = await prompt(input);
+    return output!;
   }
 );
