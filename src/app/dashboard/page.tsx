@@ -17,17 +17,6 @@ export default function DashboardPage() {
   const [masteredTrackUrl, setMasteredTrackUrl] = useState<string | null>(null);
   const [referenceTrackUrl, setReferenceTrackUrl] = useState<string | null>(null);
   const { toast } = useToast();
-  
-  const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Cleanup interval on component unmount
-  useEffect(() => {
-    return () => {
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current);
-      }
-    };
-  }, []);
 
   const handleUpload = async (file: File) => {
     if (!file || file.size === 0) {
@@ -107,7 +96,7 @@ export default function DashboardPage() {
     setMasteredTrackUrl(null);
     toast({
       title: 'Мастеринг розпочато...',
-      description: 'Завдання відправлено на обробку.',
+      description: 'Це може зайняти деякий час.',
     });
   
     const formData = new FormData();
@@ -121,7 +110,7 @@ export default function DashboardPage() {
       });
   
       if (!response.ok) {
-        let errorText = 'Не вдалося запустити завдання мастерингу.';
+        let errorText = 'Не вдалося виконати мастеринг.';
         try {
           const errorJson = await response.json();
           errorText = errorJson.error || errorText;
@@ -131,55 +120,18 @@ export default function DashboardPage() {
         throw new Error(errorText);
       }
   
-      const { jobId } = await response.json();
+      const result = await response.json();
   
-      // Start polling for the result
-      pollIntervalRef.current = setInterval(async () => {
-        try {
-          const statusResponse = await fetch(`/api/master?jobId=${jobId}`);
-          if (!statusResponse.ok) {
-            if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-            setIsMastering(false);
-            toast({
-              title: 'Помилка перевірки статусу',
-              description: 'Не вдалося отримати статус завдання.',
-              variant: 'destructive',
-            });
-            return;
-          }
-  
-          const result = await statusResponse.json();
-  
-          if (result.status === 'completed') {
-            if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-            setMasteredTrackUrl(result.url);
-            setIsMastering(false);
-            toast({
-              title: 'Успіх!',
-              description: 'Трек успішно оброблено.',
-            });
-          } else if (result.status === 'failed') {
-            if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-            setIsMastering(false);
-            toast({
-              title: 'Помилка мастерингу',
-              description: result.error || 'Невідома помилка під час обробки.',
-              variant: 'destructive',
-            });
-          }
-        } catch (pollError) {
-          if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-          setIsMastering(false);
-          console.error('Polling error:', pollError);
-          toast({
-            title: 'Помилка',
-            description: 'Сталася помилка під час очікування результату.',
-            variant: 'destructive',
-          });
-        }
-      }, 3000);
+      if (result.status === 'completed') {
+        setMasteredTrackUrl(result.url);
+        toast({
+          title: 'Успіх!',
+          description: 'Трек успішно оброблено.',
+        });
+      } else {
+        throw new Error(result.error || 'Невідома помилка під час обробки.');
+      }
     } catch (error) {
-      setIsMastering(false);
       const errorMessage =
         error instanceof Error ? error.message : 'Не вдалося виконати мастеринг.';
       console.error('Mastering error:', error);
@@ -188,6 +140,8 @@ export default function DashboardPage() {
         description: errorMessage,
         variant: 'destructive',
       });
+    } finally {
+      setIsMastering(false);
     }
   };
   
