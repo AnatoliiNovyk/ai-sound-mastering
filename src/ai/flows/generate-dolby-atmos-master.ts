@@ -24,12 +24,12 @@ export type GenerateDolbyAtmosMasterInput = z.infer<
 
 const GenerateDolbyAtmosMasterOutputSchema = z.object({
   atmosMaster: z
-    .string() // Assuming ADM BWF is base64 encoded, use z.string()
+    .string()
     .describe(
       'The Dolby Atmos master, as a data URI that must include a MIME type and use Base64 encoding. Expected format: data:<mimetype>;base64,<encoded_data>.'
     ),
   stereoDownmix: z
-    .string() // Assuming the stereo downmix is base64 encoded, use z.string()
+    .string()
     .describe(
       'The synchronized stereo downmix, as a data URI that must include a MIME type and use Base64 encoding. Expected format: data:<mimetype>;base64,<encoded_data>.'
     ),
@@ -44,6 +44,7 @@ export async function generateDolbyAtmosMaster(
   return generateDolbyAtmosMasterFlow(input);
 }
 
+// This prompt is currently unused because the flow is mocked.
 const prompt = ai.definePrompt({
   name: 'generateDolbyAtmosMasterPrompt',
   input: {schema: GenerateDolbyAtmosMasterInputSchema},
@@ -63,7 +64,14 @@ const generateDolbyAtmosMasterFlow = ai.defineFlow(
     outputSchema: GenerateDolbyAtmosMasterOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
-    return output!;
+    // Simulate a long-running mastering process
+    await new Promise(resolve => setTimeout(resolve, 5000));
+
+    // In a real scenario, this would return actual mastered files.
+    // For now, we return the first stem as a placeholder for both outputs.
+    return {
+      atmosMaster: input.stemsDataUris[0],
+      stereoDownmix: input.stemsDataUris[0],
+    };
   }
 );

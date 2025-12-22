@@ -19,8 +19,9 @@ import {
   } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { UploadCloud, Layers, Loader2, FileMusic, X } from 'lucide-react';
+import { UploadCloud, Layers, Loader2, FileMusic, X, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { generateDolbyAtmosMaster } from '@/ai/flows/generate-dolby-atmos-master';
 
 
 export default function AtmosPage() {
@@ -28,16 +29,27 @@ export default function AtmosPage() {
     const [layout, setLayout] = useState('7.1.4');
     const [isGenerating, setIsGenerating] = useState(false);
     const { toast } = useToast();
+    const [result, setResult] = useState<{atmosMaster: string, stereoDownmix: string} | null>(null);
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         if (event.target.files) {
             setStems(prev => [...prev, ...Array.from(event.target.files!)]);
+            setResult(null); // Reset result on new file upload
         }
     };
 
     const removeFile = (fileName: string) => {
         setStems(prev => prev.filter(file => file.name !== fileName));
     };
+
+    const fileToDataUri = (file: File): Promise<string> => {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+    }
 
     const handleGenerate = async () => {
         if (stems.length < 2) {
@@ -50,13 +62,30 @@ export default function AtmosPage() {
         }
 
         setIsGenerating(true);
+        setResult(null);
         toast({ title: "Починаємо генерацію...", description: "Процес може зайняти кілька хвилин." });
 
-        // Placeholder for AI flow call
-        await new Promise(resolve => setTimeout(resolve, 5000));
+        try {
+            const stemsDataUris = await Promise.all(stems.map(fileToDataUri));
+            
+            const response = await generateDolbyAtmosMaster({
+                stemsDataUris,
+                layoutConfig: layout
+            });
 
-        setIsGenerating(false);
-        toast({ title: "Успіх!", description: "Dolby Atmos майстер успішно згенеровано." });
+            setResult(response);
+            toast({ title: "Успіх!", description: "Dolby Atmos майстер успішно згенеровано." });
+
+        } catch (error) {
+            console.error("Atmos generation error:", error);
+            toast({ 
+                title: "Помилка генерації", 
+                description: "Не вдалося створити Atmos майстер. Спробуйте ще раз.",
+                variant: "destructive"
+            });
+        } finally {
+            setIsGenerating(false);
+        }
     };
 
     return (
@@ -116,6 +145,25 @@ export default function AtmosPage() {
                             </SelectContent>
                         </Select>
                     </div>
+                    {result && (
+                         <div className="space-y-4 rounded-lg border bg-muted/50 p-4">
+                            <h3 className="font-semibold text-foreground">Результати генерації</h3>
+                             <div className="flex flex-col sm:flex-row gap-4">
+                                <Button asChild className="w-full">
+                                    <a href={result.atmosMaster} download="atmos_master.wav">
+                                        <Download className="mr-2" />
+                                        Завантажити Atmos Master
+                                    </a>
+                                </Button>
+                                <Button asChild variant="secondary" className="w-full">
+                                    <a href={result.stereoDownmix} download="stereo_downmix.wav">
+                                        <Download className="mr-2" />
+                                        Завантажити Stereo Downmix
+                                    </a>
+                                </Button>
+                             </div>
+                         </div>
+                    )}
                 </CardContent>
                 <CardFooter>
                     <Button className="w-full sm:w-auto" size="lg" onClick={handleGenerate} disabled={isGenerating || stems.length < 2}>
