@@ -8,6 +8,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Waveform } from '@/components/dashboard/waveform';
+import { Skeleton } from '@/components/ui/skeleton';
 
 function AnalysisStat({ label, value, unit }: { label: string; value: string | number; unit?: string }) {
   return (
@@ -21,29 +22,71 @@ function AnalysisStat({ label, value, unit }: { label: string; value: string | n
   );
 }
 
-export function AnalysisView() {
+export type AnalysisResult = {
+  trackName: string;
+  artistName: string;
+  genre: string;
+  stats: {
+    lufs: number;
+    dynamicRange: number;
+    peak: number;
+    stereoWidth: number;
+  }
+}
+
+interface AnalysisViewProps {
+  isLoading: boolean;
+  result: AnalysisResult | null;
+}
+
+export function AnalysisView({ isLoading, result }: AnalysisViewProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Track Analysis</CardTitle>
-        <CardDescription>AI-powered insights into your audio.</CardDescription>
+        <CardTitle>Аналіз треку</CardTitle>
+        <CardDescription>Аналітика вашого аудіо на основі AI.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <Waveform />
-        <div className="flex justify-between items-center">
-          <div>
-            <h3 className="font-semibold">Stargazer's Ascent</h3>
-            <p className="text-sm text-muted-foreground">by Orion Nebula</p>
+        {isLoading ? (
+          <div className="space-y-6">
+            <div className="flex justify-between items-center">
+              <div className="space-y-2">
+                <Skeleton className="h-6 w-48" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+              <Skeleton className="h-6 w-24 rounded-full" />
+            </div>
+            <Separator />
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Skeleton className="h-24" />
+              <Skeleton className="h-24" />
+              <Skeleton className="h-24" />
+              <Skeleton className="h-24" />
+            </div>
           </div>
-          <Badge variant="secondary">Electronic</Badge>
-        </div>
-        <Separator />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <AnalysisStat label="Loudness" value="-12.5" unit="LUFS" />
-          <AnalysisStat label="Dynamic Range" value="8.2" unit="DR" />
-          <AnalysisStat label="Peak" value="-1.1" unit="dB" />
-          <AnalysisStat label="Stereo Width" value="92" unit="%" />
-        </div>
+        ) : result ? (
+          <>
+            <div className="flex justify-between items-center">
+              <div>
+                <h3 className="font-semibold">{result.trackName}</h3>
+                <p className="text-sm text-muted-foreground">by {result.artistName}</p>
+              </div>
+              <Badge variant="secondary">{result.genre}</Badge>
+            </div>
+            <Separator />
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <AnalysisStat label="Гучність" value={result.stats.lufs} unit="LUFS" />
+              <AnalysisStat label="Динамічний діапазон" value={result.stats.dynamicRange} unit="DR" />
+              <AnalysisStat label="Пікове значення" value={result.stats.peak} unit="dB" />
+              <AnalysisStat label="Стерео ширина" value={result.stats.stereoWidth} unit="%" />
+            </div>
+          </>
+        ) : (
+          <div className="text-center py-10 text-muted-foreground">
+            <p>Результати аналізу з'являться тут.</p>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
