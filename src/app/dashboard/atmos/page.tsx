@@ -23,7 +23,6 @@ import { UploadCloud, Layers, Loader2, FileMusic, X, Download } from 'lucide-rea
 import { useToast } from '@/hooks/use-toast';
 import { generateDolbyAtmosMaster } from '@/ai/flows/generate-dolby-atmos-master';
 
-
 export default function AtmosPage() {
     const [stems, setStems] = useState<File[]>([]);
     const [layout, setLayout] = useState('7.1.4');
@@ -69,9 +68,9 @@ export default function AtmosPage() {
         try {
             const stemsDataUris = await Promise.all(stems.map(fileToDataUri));
 
-            const response = await generateDolbyAtmosMaster({ stemsDataUris, layoutConfig: layout });
-
-            setResult(response);
+            const responseData = await generateDolbyAtmosMaster({ stemsDataUris, layoutConfig: layout });
+            
+            setResult(responseData);
             toast({ title: "Успіх!", description: "Dolby Atmos майстер успішно згенеровано." });
 
         } catch (error) {

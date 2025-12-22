@@ -5,9 +5,9 @@ import { AnalysisView, type AnalysisResult } from '@/components/dashboard/analys
 import { MasteringControls } from '@/components/dashboard/mastering-controls';
 import { PlayerControls } from '@/components/dashboard/player-controls';
 import { UploadCard } from '@/components/dashboard/upload-card';
+import { useToast } from '@/hooks/use-toast';
 import { analyzeTrackForGenre } from '@/ai/flows/analyze-track-for-genre';
 import { masterTrackWithPresets, type MasterTrackWithPresetsInput } from '@/ai/flows/master-track-with-presets';
-import { useToast } from '@/hooks/use-toast';
 
 export default function DashboardPage() {
   const [track, setTrack] = useState<File | null>(null);
