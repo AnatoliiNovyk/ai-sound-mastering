@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -22,13 +23,13 @@ const MasterTrackWithPresetsInputSchema = z.object({
       'The audio file to master, as a data URI that must include a MIME type and use Base64 encoding. Expected format: \'data:<mimetype>;base64,<encoded_data>\'.' 
     ),
   preset: z
-    .enum(['EDM', 'Hip-Hop', 'Pop', 'Classical'])
+    .enum(['EDM', 'Hip-Hop', 'Pop', 'Rock', 'Classical', 'Jazz'])
     .describe('The mastering preset to use.'),
 });
 export type MasterTrackWithPresetsInput = z.infer<typeof MasterTrackWithPresetsInputSchema>;
 
 const MasterTrackWithPresetsOutputSchema = z.object({
-  masteredAudioUrl: z.string().describe('The URL of the mastered audio file.'),
+  masteredAudioUrl: z.string().describe('The data URI of the mastered audio file.'),
 });
 export type MasterTrackWithPresetsOutput = z.infer<typeof MasterTrackWithPresetsOutputSchema>;
 
@@ -42,12 +43,12 @@ const masterTrackWithPresetsPrompt = ai.definePrompt({
   output: {schema: MasterTrackWithPresetsOutputSchema},
   prompt: `You are an expert audio mastering engineer. You will master the provided audio track according to the specified preset.
 
-  The available presets are: EDM, Hip-Hop, Pop, Classical.
+  The available presets are: EDM, Hip-Hop, Pop, Rock, Classical, Jazz.
 
   Input audio: {{media url=audioDataUri}}
   Mastering preset: {{{preset}}}
 
-  Return the URL of the mastered audio file.
+  Return the mastered audio as a data URI.
   `,
 });
 
@@ -58,16 +59,14 @@ const masterTrackWithPresetsFlow = ai.defineFlow(
     outputSchema: MasterTrackWithPresetsOutputSchema,
   },
   async input => {
-    // Here, we would typically call an external AI mastering API with the
-    // audio data and the selected preset. For this example, we'll just
-    // return a dummy URL.
+    // Here, we would typically call an external AI mastering API.
+    // For this example, we'll just return the original audio data URI
+    // to simulate a mastered track for A/B comparison.
+    // A real implementation would return a new data URI with the mastered audio.
+    await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate network latency
 
-    // const {text} = await ai.generate({
-    //   prompt: `Master the song for  + ${input.preset}`,
-    //   model: googleAI.model('gemini-2.5-flash'),
-    // });
-
-    const {output} = await masterTrackWithPresetsPrompt(input);
-    return output!;
+    return {
+      masteredAudioUrl: input.audioDataUri,
+    };
   }
 );

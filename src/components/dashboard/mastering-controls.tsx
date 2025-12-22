@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -27,30 +28,51 @@ import { Slider } from '@/components/ui/slider';
 import { Separator } from '@/components/ui/separator';
 import { masteringPresets, streamingPlatforms } from '@/lib/data';
 import { useState } from 'react';
-import { Zap } from 'lucide-react';
+import { Loader2, Zap } from 'lucide-react';
+import type { MasterTrackWithPresetsInput } from '@/ai/flows/master-track-with-presets';
+import { useToast } from '@/hooks/use-toast';
 
-export function MasteringControls() {
+interface MasteringControlsProps {
+    isMastering: boolean;
+    onMasterTrack: (preset: MasterTrackWithPresetsInput['preset']) => void;
+}
+
+export function MasteringControls({ isMastering, onMasterTrack }: MasteringControlsProps) {
+  const [preset, setPreset] = useState<MasterTrackWithPresetsInput['preset'] | undefined>();
   const [intensity, setIntensity] = useState([50]);
   const [lufs, setLufs] = useState([-14]);
   const [limiter, setLimiter] = useState([75]);
+  const { toast } = useToast();
+
+  const handleMasterClick = () => {
+    if (!preset) {
+        toast({
+            title: "Помилка",
+            description: "Будь ласка, виберіть пресет для мастерингу.",
+            variant: "destructive"
+        });
+        return;
+    }
+    onMasterTrack(preset);
+  }
 
   return (
     <Card className="sticky top-24">
       <CardHeader>
-        <CardTitle>Mastering Controls</CardTitle>
-        <CardDescription>Fine-tune your track to perfection.</CardDescription>
+        <CardTitle>Панель керування</CardTitle>
+        <CardDescription>Налаштуйте параметри для ідеального звучання.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="space-y-2">
-          <Label htmlFor="preset">Mastering Preset</Label>
-          <Select>
+          <Label htmlFor="preset">Пресет мастерингу</Label>
+          <Select onValueChange={(value) => setPreset(value as MasterTrackWithPresetsInput['preset'])}>
             <SelectTrigger id="preset">
-              <SelectValue placeholder="Select a preset..." />
+              <SelectValue placeholder="Виберіть пресет..." />
             </SelectTrigger>
             <SelectContent>
-              {masteringPresets.map((preset) => (
-                <SelectItem key={preset.id} value={preset.id}>
-                  {preset.name}
+              {masteringPresets.map((p) => (
+                <SelectItem key={p.id} value={p.name as any}>
+                  {p.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -58,7 +80,7 @@ export function MasteringControls() {
         </div>
         
         <div className="space-y-2">
-          <Label htmlFor="intensity">Intensity</Label>
+          <Label htmlFor="intensity">Інтенсивність</Label>
           <Slider
             id="intensity"
             min={0}
@@ -68,19 +90,19 @@ export function MasteringControls() {
             onValueChange={setIntensity}
           />
            <div className="flex justify-between text-xs text-muted-foreground">
-            <span>Subtle</span>
-            <span>Balanced</span>
-            <span>Aggressive</span>
+            <span>Легка</span>
+            <span>Збалансована</span>
+            <span>Агресивна</span>
           </div>
         </div>
 
         <Separator />
 
         <div className="space-y-2">
-          <Label htmlFor="platform">Streaming Platform Optimization</Label>
+          <Label htmlFor="platform">Оптимізація для платформ</Label>
           <Select onValueChange={(val) => setLufs([streamingPlatforms.find(p => p.id === val)?.lufs ?? -14])}>
             <SelectTrigger id="platform">
-              <SelectValue placeholder="Select a platform..." />
+              <SelectValue placeholder="Виберіть платформу..." />
             </SelectTrigger>
             <SelectContent>
               {streamingPlatforms.map((platform) => (
@@ -94,11 +116,11 @@ export function MasteringControls() {
 
         <Accordion type="single" collapsible>
           <AccordionItem value="item-1">
-            <AccordionTrigger className="text-sm">Advanced Controls</AccordionTrigger>
+            <AccordionTrigger className="text-sm">Розширені налаштування</AccordionTrigger>
             <AccordionContent className="space-y-6 pt-4">
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
-                  <Label htmlFor="lufs">Target LUFS</Label>
+                  <Label htmlFor="lufs">Цільова гучність (LUFS)</Label>
                   <span className="text-sm text-muted-foreground">{lufs[0]} LUFS</span>
                 </div>
                 <Slider
@@ -112,7 +134,7 @@ export function MasteringControls() {
               </div>
               <div className="space-y-2">
                  <div className="flex justify-between items-center">
-                  <Label htmlFor="limiter">Limiting Strength</Label>
+                  <Label htmlFor="limiter">Сила лімітера</Label>
                   <span className="text-sm text-muted-foreground">{limiter[0]}%</span>
                 </div>
                 <Slider
@@ -129,9 +151,13 @@ export function MasteringControls() {
         </Accordion>
       </CardContent>
       <CardFooter>
-        <Button className="w-full" size="lg">
-          <Zap className="mr-2 h-4 w-4" />
-          Master Track
+        <Button className="w-full" size="lg" onClick={handleMasterClick} disabled={isMastering}>
+          {isMastering ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <Zap className="mr-2 h-4 w-4" />
+          )}
+          {isMastering ? 'Обробка...' : 'Мастеринг'}
         </Button>
       </CardFooter>
     </Card>
