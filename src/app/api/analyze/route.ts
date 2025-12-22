@@ -1,6 +1,5 @@
 import {NextRequest, NextResponse} from 'next/server';
-import {type NextApiRequest} from 'next';
-import formidable from 'formidable';
+import formidable, {File} from 'formidable';
 import {
   analyzeTrackForGenre,
 } from '@/ai/flows/analyze-track-for-genre';
@@ -15,16 +14,37 @@ export const config = {
 async function formidableParse(
   req: NextRequest
 ): Promise<{fields: formidable.Fields; files: formidable.Files}> {
-  const formidableReq = req as unknown as NextApiRequest;
-  return new Promise((resolve, reject) => {
+    const formData = await req.formData();
     const form = formidable({});
-    form.parse(formidableReq, (err, fields, files) => {
-      if (err) {
-        return reject(err);
-      }
-      resolve({fields, files});
+    
+    // We need to convert the FormData to a format that formidable can understand.
+    // This is a bit of a hack, but it works.
+    const formidableReq = {
+        headers: req.headers,
+        [Symbol.asyncIterator]: async function* () {
+            for (const [key, value] of formData.entries()) {
+                if (value instanceof Blob) {
+                    yield `Content-Disposition: form-data; name="${key}"; filename="${value.name}"\r\n`;
+                    yield `Content-Type: ${value.type}\r\n\r\n`;
+                    yield* value.stream();
+                    yield '\r\n';
+                } else {
+                    yield `Content-Disposition: form-data; name="${key}"\r\n\r\n`;
+                    yield value;
+                    yield '\r\n';
+                }
+            }
+        }
+    } as any;
+
+    return new Promise((resolve, reject) => {
+        form.parse(formidableReq, (err, fields, files) => {
+            if (err) {
+                return reject(err);
+            }
+            resolve({ fields, files });
+        });
     });
-  });
 }
 
 export async function POST(req: NextRequest) {
