@@ -39,11 +39,12 @@ export default function DashboardPage() {
 
       if (!response.ok) {
         let errorText = `Server error: ${response.statusText}`;
+        const responseText = await response.text();
         try {
-            const errorData = await response.json();
+            const errorData = JSON.parse(responseText);
             errorText = errorData.error || JSON.stringify(errorData);
         } catch (e) {
-            errorText = await response.text();
+            errorText = responseText;
         }
         throw new Error(errorText);
       }
@@ -92,11 +93,12 @@ export default function DashboardPage() {
         
         if (!response.ok) {
             let errorText = `Server error: ${response.statusText}`;
+            const responseText = await response.text();
             try {
-                const errorData = await response.json();
+                const errorData = JSON.parse(responseText);
                 errorText = errorData.error || JSON.stringify(errorData);
             } catch (e) {
-                errorText = await response.text();
+                errorText = responseText;
             }
             throw new Error(errorText);
         }

@@ -69,13 +69,12 @@ export default function AtmosPage() {
 
             if (!response.ok) {
                 let errorText = `Server error: ${response.statusText}`;
+                const responseText = await response.text();
                 try {
-                    // Try to parse as JSON first
-                    const errorData = await response.json();
+                    const errorData = JSON.parse(responseText);
                     errorText = errorData.error || JSON.stringify(errorData);
                 } catch (e) {
-                    // If parsing fails, it's likely not JSON, so read as text
-                    errorText = await response.text();
+                    errorText = responseText;
                 }
                 throw new Error(errorText);
             }
