@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { UploadCloud, Layers, Loader2, FileMusic, X, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { generateAtmosMasterAction } from '@/app/actions/atmos';
 
 export default function AtmosPage() {
     const [stems, setStems] = useState<File[]>([]);
@@ -61,24 +62,7 @@ export default function AtmosPage() {
         formData.append('layoutConfig', layout);
 
         try {
-            const response = await fetch('/api/atmos', {
-                method: 'POST',
-                body: formData,
-            });
-
-            if (!response.ok) {
-                let errorText = `Server error: ${response.statusText}`;
-                const responseText = await response.text();
-                try {
-                    const errorData = JSON.parse(responseText);
-                    errorText = errorData.error || JSON.stringify(errorData);
-                } catch (e) {
-                    errorText = responseText;
-                }
-                throw new Error(errorText);
-            }
-
-            const responseData = await response.json();
+            const responseData = await generateAtmosMasterAction(formData);
             
             setResult(responseData);
             toast({ title: "Успіх!", description: "Dolby Atmos майстер успішно згенеровано." });
