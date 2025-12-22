@@ -158,22 +158,15 @@ export default function DashboardPage() {
         body: formData,
       });
   
+      const responseData = await response.json();
+
       if (!response.ok) {
-        let errorText = 'Не вдалося розпочати мастеринг.';
-        // Always expect JSON, even for errors
-        try {
-            const errorJson = await response.json();
-            errorText = errorJson.error || errorText;
-        } catch (e) {
-            // Fallback for non-JSON responses, which shouldn't happen with the corrected API
-            errorText = `Помилка сервера: ${response.status} ${response.statusText}`;
-        }
+        const errorText = responseData.error || `Помилка сервера: ${response.status}`;
         throw new Error(errorText);
       }
   
-      const { jobId } = await response.json();
-      if (jobId) {
-        pollJobStatus(jobId);
+      if (responseData.jobId) {
+        pollJobStatus(responseData.jobId);
       } else {
         throw new Error('Не вдалося отримати ID завдання.');
       }

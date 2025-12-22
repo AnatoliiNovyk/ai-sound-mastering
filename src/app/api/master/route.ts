@@ -23,7 +23,7 @@ async function processMasteringJob(jobId: string, audioDataUri: string, preset: 
         console.error(`Mastering job ${jobId} failed:`, error);
         let errorMessage = error instanceof Error ? error.message : 'Unknown error';
         
-        if (typeof errorMessage === 'string' && errorMessage.includes('503')) {
+        if (typeof errorMessage === 'string' && (errorMessage.includes('503') || errorMessage.includes('Service Unavailable'))) {
             errorMessage = 'Модель перевантажена. Будь ласка, спробуйте пізніше.';
         }
         
@@ -61,8 +61,7 @@ export async function POST(req: NextRequest) {
     let errorMessage = error instanceof Error ? error.message : 'Error processing request.';
     let status = 500;
     
-    // Check for specific service unavailable error from the initial error handling, if any
-    if (typeof errorMessage === 'string' && errorMessage.includes('503')) {
+    if (typeof errorMessage === 'string' && (errorMessage.includes('503') || errorMessage.includes('Service Unavailable'))) {
         status = 503;
         errorMessage = 'Модель перевантажена. Будь ласка, спробуйте пізніше.';
     }
