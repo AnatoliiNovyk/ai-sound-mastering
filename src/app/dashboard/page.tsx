@@ -38,8 +38,14 @@ export default function DashboardPage() {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || `Server error: ${response.statusText}`);
+        let errorText = `Server error: ${response.statusText}`;
+        try {
+            const errorData = await response.json();
+            errorText = errorData.error || JSON.stringify(errorData);
+        } catch (e) {
+            errorText = await response.text();
+        }
+        throw new Error(errorText);
       }
       
       const result = await response.json();
@@ -85,8 +91,14 @@ export default function DashboardPage() {
         });
         
         if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.error || `Server error: ${response.statusText}`);
+            let errorText = `Server error: ${response.statusText}`;
+            try {
+                const errorData = await response.json();
+                errorText = errorData.error || JSON.stringify(errorData);
+            } catch (e) {
+                errorText = await response.text();
+            }
+            throw new Error(errorText);
         }
 
         const result = await response.json();

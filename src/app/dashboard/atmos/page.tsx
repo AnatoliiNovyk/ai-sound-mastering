@@ -68,8 +68,16 @@ export default function AtmosPage() {
             });
 
             if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.error || `Server error: ${response.statusText}`);
+                let errorText = `Server error: ${response.statusText}`;
+                try {
+                    // Try to parse as JSON first
+                    const errorData = await response.json();
+                    errorText = errorData.error || JSON.stringify(errorData);
+                } catch (e) {
+                    // If parsing fails, it's likely not JSON, so read as text
+                    errorText = await response.text();
+                }
+                throw new Error(errorText);
             }
 
             const responseData = await response.json();
