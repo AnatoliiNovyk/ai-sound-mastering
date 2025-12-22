@@ -9,39 +9,6 @@ export const config = {
   },
 };
 
-// Helper function to convert a file to a data URI
-function fileToDataUri(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-            if (typeof reader.result === 'string') {
-                resolve(reader.result);
-            } else {
-                reject(new Error("Failed to read file as Data URI"));
-            }
-        };
-        reader.onerror = (error) => {
-            reject(error);
-        };
-        // This is a workaround to use FileReader in Node.js environment
-        const blob = new Blob([file]);
-        reader.readAsDataURL(blob);
-    });
-}
-
-// Helper to convert stream to buffer
-async function streamToBuffer(stream: ReadableStream<Uint8Array>): Promise<Buffer> {
-    const chunks: Buffer[] = [];
-    const reader = stream.getReader();
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(Buffer.from(value));
-    }
-    return Buffer.concat(chunks);
-}
-
-
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
