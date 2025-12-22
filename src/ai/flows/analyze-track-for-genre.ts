@@ -38,7 +38,7 @@ const prompt = ai.definePrompt({
 
 Audio Track: {{media url=audioDataUri}}
 
-Respond with the genre and confidence level.`,,
+Respond with the genre and confidence level.`,
 });
 
 const analyzeTrackForGenreFlow = ai.defineFlow(
