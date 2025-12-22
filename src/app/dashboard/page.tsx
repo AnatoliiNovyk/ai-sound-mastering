@@ -90,7 +90,7 @@ export default function DashboardPage() {
         }
 
         const result = await response.json();
-        setMasteredTrackUrl(result.masteredAudioUrl);
+        setMasteredTrackUrl(result.masteredAudioDataUri);
         toast({ title: "Успіх!", description: `Трек оброблено з пресетом ${preset}.` });
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : "Не вдалося обробити трек.";

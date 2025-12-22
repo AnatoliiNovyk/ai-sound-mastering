@@ -11,7 +11,7 @@ export const config = {
 
 export default async function handler(
     req: NextApiRequest,
-    res: NextApiResponse<{ masteredAudioUrl: string } | { error: string }>
+    res: NextApiResponse<{ masteredAudioDataUri: string } | { error: string }>
 ) {
     if (req.method !== 'POST') {
         res.setHeader('Allow', 'POST');
@@ -37,7 +37,7 @@ export default async function handler(
 
         const result = await masterTrackWithPresets({ audioDataUri, preset });
         
-        return res.status(200).json({ masteredAudioUrl: result.masteredAudioDataUri });
+        return res.status(200).json({ masteredAudioDataUri: result.masteredAudioDataUri });
 
     } catch (error) {
         console.error('Error in /api/master:', error);
