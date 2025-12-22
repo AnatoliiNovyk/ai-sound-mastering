@@ -21,7 +21,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { UploadCloud, Layers, Loader2, FileMusic, X, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { generateDolbyAtmosMaster } from '@/ai/flows/generate-dolby-atmos-master';
 
 export default function AtmosPage() {
     const [stems, setStems] = useState<File[]>([]);
@@ -29,15 +28,6 @@ export default function AtmosPage() {
     const [isGenerating, setIsGenerating] = useState(false);
     const { toast } = useToast();
     const [result, setResult] = useState<{atmosMaster: string, stereoDownmix: string} | null>(null);
-
-    const fileToDataUri = (file: File): Promise<string> => {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result as string);
-            reader.onerror = reject;
-            reader.readAsDataURL(file);
-        });
-    };
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         if (event.target.files) {
@@ -65,10 +55,24 @@ export default function AtmosPage() {
         setResult(null);
         toast({ title: "Починаємо генерацію...", description: "Процес може зайняти кілька хвилин." });
 
-        try {
-            const stemsDataUris = await Promise.all(stems.map(fileToDataUri));
+        const formData = new FormData();
+        stems.forEach(stem => {
+            formData.append('stems', stem);
+        });
+        formData.append('layoutConfig', layout);
 
-            const responseData = await generateDolbyAtmosMaster({ stemsDataUris, layoutConfig: layout });
+        try {
+            const response = await fetch('/api/atmos', {
+                method: 'POST',
+                body: formData,
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || `Server error: ${response.statusText}`);
+            }
+
+            const responseData = await response.json();
             
             setResult(responseData);
             toast({ title: "Успіх!", description: "Dolby Atmos майстер успішно згенеровано." });

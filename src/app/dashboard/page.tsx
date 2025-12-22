@@ -6,28 +6,17 @@ import { MasteringControls } from '@/components/dashboard/mastering-controls';
 import { PlayerControls } from '@/components/dashboard/player-controls';
 import { UploadCard } from '@/components/dashboard/upload-card';
 import { useToast } from '@/hooks/use-toast';
-import { analyzeTrackForGenre } from '@/ai/flows/analyze-track-for-genre';
-import { masterTrackWithPresets, type MasterTrackWithPresetsInput } from '@/ai/flows/master-track-with-presets';
+import type { MasterTrackWithPresetsInput } from '@/ai/flows/master-track-with-presets';
 
 export default function DashboardPage() {
   const [track, setTrack] = useState<File | null>(null);
   const [trackUrl, setTrackUrl] = useState<string | null>(null);
-  const [audioDataUri, setAudioDataUri] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isMastering, setIsMastering] = useState(false);
   const [masteredAudioUrl, setMasteredAudioUrl] = useState<string | null>(null);
   const [referenceTrackUrl, setReferenceTrackUrl] = useState<string | null>(null);
   const { toast } = useToast();
-  
-  const fileToDataUri = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  };
 
   const handleUpload = async (file: File) => {
     setTrack(file);
@@ -39,11 +28,20 @@ export default function DashboardPage() {
     setMasteredAudioUrl(null); 
     setReferenceTrackUrl(null);
 
+    const formData = new FormData();
+    formData.append('track', file);
+
     try {
-      const dataUri = await fileToDataUri(file);
-      setAudioDataUri(dataUri);
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Server error: ${response.statusText}`);
+      }
       
-      const result = await analyzeTrackForGenre({ audioDataUri: dataUri });
+      const result = await response.json();
       
       setAnalysisResult({
         trackName: file.name,
@@ -70,13 +68,26 @@ export default function DashboardPage() {
   };
 
   const handleMastering = async (preset: MasterTrackWithPresetsInput['preset']) => {
-    if (!audioDataUri) {
-        toast({ title: "Помилка", description: "Спочатку завантажте та проаналізуйте аудіофайл.", variant: "destructive" });
+    if (!track) {
+        toast({ title: "Помилка", description: "Спочатку завантажте аудіофайл.", variant: "destructive" });
         return;
     }
     setIsMastering(true);
+    const formData = new FormData();
+    formData.append('track', track);
+    formData.append('preset', preset);
+
     try {
-        const result = await masterTrackWithPresets({ audioDataUri, preset });
+        const response = await fetch('/api/master', {
+          method: 'POST',
+          body: formData,
+        });
+        
+        if (!response.ok) {
+          throw new Error(`Server error: ${response.statusText}`);
+        }
+
+        const result = await response.json();
         setMasteredAudioUrl(result.masteredAudioUrl);
         toast({ title: "Успіх!", description: `Трек оброблено з пресетом ${preset}.` });
     } catch (error) {
