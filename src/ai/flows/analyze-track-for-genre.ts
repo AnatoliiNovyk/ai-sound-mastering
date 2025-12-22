@@ -48,6 +48,7 @@ const analyzeTrackForGenreFlow = ai.defineFlow(
     outputSchema: AnalyzeTrackForGenreOutputSchema,
   },
   async input => {
+    // This now makes a real call to the Gemini AI model.
     const {output} = await prompt(input);
     return output!;
   }

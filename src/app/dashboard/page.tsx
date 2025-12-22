@@ -90,7 +90,7 @@ export default function DashboardPage() {
         <div className="w-full max-w-2xl">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold">Ласкаво просимо до AuraMaster</h1>
-            <p className="text-muted-foreground">Почніть з завантаження треку для мастерингу.</p>
+            <p className="text-muted-foreground">Почніть із завантаження треку для аналізу та мастерингу.</p>
           </div>
           <UploadCard onUpload={handleUpload} />
         </div>
