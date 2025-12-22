@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
@@ -17,16 +18,6 @@ export default function DashboardPage() {
   const [masteredTrackUrl, setMasteredTrackUrl] = useState<string | null>(null);
   const [referenceTrackUrl, setReferenceTrackUrl] = useState<string | null>(null);
   const { toast } = useToast();
-  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
-
-  useEffect(() => {
-    // Cleanup interval on component unmount
-    return () => {
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-      }
-    };
-  }, []);
 
   const handleUpload = async (file: File) => {
     if (!file || file.size === 0) {
@@ -92,44 +83,6 @@ export default function DashboardPage() {
     }
   };
 
-  const pollJobStatus = (jobId: string) => {
-    pollingIntervalRef.current = setInterval(async () => {
-      try {
-        const response = await fetch(`/api/master?jobId=${jobId}`);
-        if (!response.ok) {
-          throw new Error('Помилка перевірки статусу завдання.');
-        }
-
-        const result = await response.json();
-
-        if (result.status === 'completed') {
-          if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
-          setIsMastering(false);
-          setMasteredTrackUrl(result.url);
-          toast({
-            title: 'Успіх!',
-            description: 'Трек успішно оброблено.',
-          });
-        } else if (result.status === 'failed') {
-          if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
-          setIsMastering(false);
-          throw new Error(result.error || 'Невідома помилка під час обробки.');
-        }
-        // If status is 'processing', continue polling
-      } catch (error) {
-        if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
-        setIsMastering(false);
-        const errorMessage = error instanceof Error ? error.message : 'Не вдалося виконати мастеринг.';
-        console.error('Mastering polling error:', error);
-        toast({
-          title: 'Помилка мастерингу',
-          description: errorMessage,
-          variant: 'destructive',
-        });
-      }
-    }, 3000); // Poll every 3 seconds
-  };
-
   const handleMastering = async (preset: MasterTrackWithPresetsInput['preset']) => {
     if (!track) {
       toast({
@@ -142,12 +95,9 @@ export default function DashboardPage() {
   
     setIsMastering(true);
     setMasteredTrackUrl(null);
-    if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-    }
     toast({
       title: 'Мастеринг розпочато...',
-      description: 'Завдання відправлено на обробку. Це може зайняти деякий час.',
+      description: 'Це може зайняти деякий час.',
     });
   
     const formData = new FormData();
@@ -161,7 +111,7 @@ export default function DashboardPage() {
       });
   
       if (!response.ok) {
-        let errorText = 'Не вдалося розпочати мастеринг.';
+        let errorText = 'Не вдалося виконати мастеринг.';
         try {
           const errorJson = await response.json();
           errorText = errorJson.error || errorText;
@@ -171,14 +121,15 @@ export default function DashboardPage() {
         throw new Error(errorText);
       }
   
-      const { jobId } = await response.json();
-      if (jobId) {
-        pollJobStatus(jobId);
-      } else {
-        throw new Error('Не вдалося отримати ID завдання.');
-      }
+      const result = await response.json();
+      setMasteredTrackUrl(result.masteredAudioDataUri);
+
+      toast({
+        title: 'Успіх!',
+        description: 'Трек успішно оброблено.',
+      });
+
     } catch (error) {
-      setIsMastering(false);
       const errorMessage =
         error instanceof Error ? error.message : 'Не вдалося виконати мастеринг.';
       console.error('Mastering error:', error);
@@ -187,6 +138,8 @@ export default function DashboardPage() {
         description: errorMessage,
         variant: 'destructive',
       });
+    } finally {
+        setIsMastering(false);
     }
   };
   
