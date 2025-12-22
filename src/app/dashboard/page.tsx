@@ -38,7 +38,8 @@ export default function DashboardPage() {
       });
 
       if (!response.ok) {
-        throw new Error(`Server error: ${response.statusText}`);
+        const errorData = await response.json();
+        throw new Error(errorData.error || `Server error: ${response.statusText}`);
       }
       
       const result = await response.json();
