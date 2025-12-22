@@ -59,14 +59,8 @@ const masterTrackWithPresetsFlow = ai.defineFlow(
     outputSchema: MasterTrackWithPresetsOutputSchema,
   },
   async input => {
-    // Here, we would typically call an external AI mastering API.
-    // For this example, we'll just return the original audio data URI
-    // to simulate a mastered track for A/B comparison.
-    // A real implementation would return a new data URI with the mastered audio.
-    await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate network latency
-
-    return {
-      masteredAudioUrl: input.audioDataUri,
-    };
+    // This now makes a real call to the AI model to perform mastering.
+    const { output } = await masterTrackWithPresetsPrompt(input);
+    return output!;
   }
 );
