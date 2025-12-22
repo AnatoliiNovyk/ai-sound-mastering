@@ -1,12 +1,21 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AnalysisView, type AnalysisResult } from '@/components/dashboard/analysis-view';
 import { MasteringControls } from '@/components/dashboard/mastering-controls';
 import { PlayerControls } from '@/components/dashboard/player-controls';
 import { UploadCard } from '@/components/dashboard/upload-card';
 import { useToast } from '@/hooks/use-toast';
 import type { MasterTrackWithPresetsInput } from '@/ai/flows/master-track-with-presets';
+
+type JobStatus = 'pending' | 'processing' | 'completed' | 'failed';
+
+interface Job {
+  jobId: string;
+  status: JobStatus;
+  result?: { masteredAudioDataUri: string };
+  error?: string;
+}
 
 export default function DashboardPage() {
   const [track, setTrack] = useState<File | null>(null);
@@ -16,7 +25,43 @@ export default function DashboardPage() {
   const [isMastering, setIsMastering] = useState(false);
   const [masteredTrackUrl, setMasteredTrackUrl] = useState<string | null>(null);
   const [referenceTrackUrl, setReferenceTrackUrl] = useState<string | null>(null);
+  const [masteringJobId, setMasteringJobId] = useState<string | null>(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    let intervalId: NodeJS.Timeout;
+
+    const checkJobStatus = async () => {
+      if (!masteringJobId || !isMastering) return;
+
+      try {
+        const response = await fetch(`/api/master?jobId=${masteringJobId}`);
+        const data: Job = await response.json();
+
+        if (data.status === 'completed') {
+          setMasteredTrackUrl(data.result!.masteredAudioDataUri);
+          toast({ title: "Успіх!", description: "Трек успішно оброблено." });
+          setIsMastering(false);
+          setMasteringJobId(null);
+        } else if (data.status === 'failed') {
+          throw new Error(data.error || "Невідома помилка під час обробки.");
+        }
+        // If 'processing', do nothing and wait for the next poll
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : "Не вдалося перевірити статус завдання.";
+        console.error("Mastering poll error:", error);
+        toast({ title: "Помилка мастерингу", description: errorMessage, variant: "destructive" });
+        setIsMastering(false);
+        setMasteringJobId(null);
+      }
+    };
+
+    if (isMastering && masteringJobId) {
+      intervalId = setInterval(checkJobStatus, 3000); // Poll every 3 seconds
+    }
+
+    return () => clearInterval(intervalId);
+  }, [isMastering, masteringJobId, toast]);
 
   const handleUpload = async (file: File) => {
     setTrack(file);
@@ -27,6 +72,7 @@ export default function DashboardPage() {
     setAnalysisResult(null);
     setMasteredTrackUrl(null); 
     setReferenceTrackUrl(null);
+    setMasteringJobId(null);
 
     const formData = new FormData();
     formData.append('track', file);
@@ -81,6 +127,10 @@ export default function DashboardPage() {
         return;
     }
     setIsMastering(true);
+    setMasteredTrackUrl(null);
+    setMasteringJobId(null);
+    toast({ title: "Початок мастерингу...", description: `Трек відправлено на обробку з пресетом ${preset}.` });
+
     const formData = new FormData();
     formData.append('track', track);
     formData.append('preset', preset);
@@ -103,14 +153,13 @@ export default function DashboardPage() {
             throw new Error(errorText);
         }
 
-        const result = await response.json();
-        setMasteredTrackUrl(result.masteredAudioDataUri);
-        toast({ title: "Успіх!", description: `Трек оброблено з пресетом ${preset}.` });
+        const { jobId } = await response.json();
+        setMasteringJobId(jobId);
+
     } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : "Не вдалося обробити трек.";
-        console.error("Mastering error:", error);
-        toast({ title: "Помилка мастерингу", description: errorMessage, variant: "destructive" });
-    } finally {
+        const errorMessage = error instanceof Error ? error.message : "Не вдалося запустити завдання на мастеринг.";
+        console.error("Mastering start error:", error);
+        toast({ title: "Помилка запуску", description: errorMessage, variant: "destructive" });
         setIsMastering(false);
     }
   };
