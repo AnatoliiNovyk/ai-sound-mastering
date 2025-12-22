@@ -1,10 +1,8 @@
 import {NextRequest, NextResponse} from 'next/server';
-import formidable from 'formidable';
 import {
   masterTrackWithPresets,
   type MasterTrackWithPresetsInput,
 } from '@/ai/flows/master-track-with-presets';
-import {fileToDataUri} from '@/lib/file-utils';
 
 // Disable the default body parser
 export const config = {
@@ -19,31 +17,15 @@ const jobStore: Map<
   {status: 'processing' | 'completed' | 'failed'; url?: string; error?: string}
 > = new Map();
 
-async function formidableParse(
-  req: NextRequest
-): Promise<{fields: formidable.Fields; files: formidable.Files}> {
-    return new Promise((resolve, reject) => {
-        const form = formidable({});
-        form.parse(req as any, (err, fields, files) => {
-            if (err) {
-                return reject(err);
-            }
-            resolve({fields, files});
-        });
-    });
-}
-
 export async function POST(req: NextRequest) {
   try {
-    const {fields, files} = await formidableParse(req);
-    const audioFile = files.audioFile?.[0];
-    const preset = fields.preset?.[0] as MasterTrackWithPresetsInput['preset'];
+    const formData = await req.formData();
+    const audioFile = formData.get('audioFile') as File | null;
+    const preset = formData.get('preset') as MasterTrackWithPresetsInput['preset'] | null;
 
-    if (!audioFile) {
-      return NextResponse.json({error: 'No audio file uploaded.'}, {status: 400});
-    }
-     if (audioFile.size === 0) {
-      return NextResponse.json({ error: "Empty file uploaded." }, { status: 400 });
+
+    if (!audioFile || audioFile.size === 0) {
+      return NextResponse.json({error: 'No valid audio file uploaded.'}, {status: 400});
     }
     if (!preset) {
       return NextResponse.json({error: 'Preset is required.'}, {status: 400});
@@ -55,7 +37,10 @@ export async function POST(req: NextRequest) {
     // Process in the background, don't await
     (async () => {
       try {
-        const audioDataUri = await fileToDataUri(audioFile as any);
+        const buffer = await audioFile.arrayBuffer();
+        const base64 = Buffer.from(buffer).toString('base64');
+        const audioDataUri = `data:${audioFile.type};base64,${base64}`;
+        
         const result = await masterTrackWithPresets({audioDataUri, preset});
         jobStore.set(jobId, {status: 'completed', url: result.masteredAudioDataUri});
       } catch (error) {

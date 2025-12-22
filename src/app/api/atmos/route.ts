@@ -1,10 +1,8 @@
 import {NextRequest, NextResponse} from 'next/server';
-import formidable from 'formidable';
 import {
   generateDolbyAtmosMaster,
   GenerateDolbyAtmosMasterInput,
 } from '@/ai/flows/generate-dolby-atmos-master';
-import {fileToDataUri} from '@/lib/file-utils';
 
 export const config = {
   api: {
@@ -12,34 +10,24 @@ export const config = {
   },
 };
 
-async function formidableParse(
-  req: NextRequest
-): Promise<{fields: formidable.Fields; files: formidable.Files}> {
-    return new Promise((resolve, reject) => {
-        const form = formidable({ multiples: true });
-        form.parse(req as any, (err, fields, files) => {
-            if (err) {
-                return reject(err);
-            }
-            resolve({ fields, files });
-        });
-    });
-}
-
 export async function POST(req: NextRequest) {
   try {
-    const {fields, files} = await formidableParse(req);
-    const layoutConfig = fields.layoutConfig?.[0];
-    const stems = files.stems;
+    const formData = await req.formData();
+    const layoutConfig = formData.get('layoutConfig') as string | null;
+    const stems = formData.getAll('stems') as File[];
 
-    if (!stems || !Array.isArray(stems) || stems.length < 2) {
-      return NextResponse.json({error: 'At least two stems are required.'}, {status: 400});
+    if (!stems || stems.length < 2 || stems.some(s => s.size === 0)) {
+      return NextResponse.json({error: 'At least two valid stems are required.'}, {status: 400});
     }
     if (!layoutConfig) {
         return NextResponse.json({error: 'Layout configuration is required.'}, {status: 400});
     }
 
-    const stemsDataUris = await Promise.all(stems.map(file => fileToDataUri(file as any)));
+    const stemsDataUris = await Promise.all(stems.map(async (file) => {
+        const buffer = await file.arrayBuffer();
+        const base64 = Buffer.from(buffer).toString('base64');
+        return `data:${file.type};base64,${base64}`;
+    }));
 
     const result = await generateDolbyAtmosMaster({
         stemsDataUris,

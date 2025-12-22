@@ -1,9 +1,7 @@
 import {NextRequest, NextResponse} from 'next/server';
-import formidable, {File} from 'formidable';
 import {
   analyzeTrackForGenre,
 } from '@/ai/flows/analyze-track-for-genre';
-import {fileToDataUri} from '@/lib/file-utils';
 
 export const config = {
   api: {
@@ -11,36 +9,53 @@ export const config = {
   },
 };
 
-async function formidableParse(
-  req: NextRequest
-): Promise<{fields: formidable.Fields; files: formidable.Files}> {
+// Helper function to convert a file to a data URI
+function fileToDataUri(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
-        const form = formidable({});
-        // The 'req' object in App Router is not a standard Node.js request object.
-        // We need to adapt it to what formidable expects.
-        // This is a common pattern for using formidable with Next.js App Router.
-        form.parse(req as any, (err, fields, files) => {
-            if (err) {
-                return reject(err);
+        const reader = new FileReader();
+        reader.onload = () => {
+            if (typeof reader.result === 'string') {
+                resolve(reader.result);
+            } else {
+                reject(new Error("Failed to read file as Data URI"));
             }
-            resolve({ fields, files });
-        });
+        };
+        reader.onerror = (error) => {
+            reject(error);
+        };
+        // This is a workaround to use FileReader in Node.js environment
+        const blob = new Blob([file]);
+        reader.readAsDataURL(blob);
     });
 }
 
+// Helper to convert stream to buffer
+async function streamToBuffer(stream: ReadableStream<Uint8Array>): Promise<Buffer> {
+    const chunks: Buffer[] = [];
+    const reader = stream.getReader();
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks);
+}
+
+
 export async function POST(req: NextRequest) {
   try {
-    const {files} = await formidableParse(req);
-    const audioFile = files.audioFile?.[0];
+    const formData = await req.formData();
+    const audioFile = formData.get('audioFile') as File | null;
 
-    if (!audioFile) {
-      return NextResponse.json({error: 'No audio file uploaded.'}, {status: 400});
-    }
-    if (audioFile.size === 0) {
-      return NextResponse.json({ error: "Empty file uploaded." }, { status: 400 });
+    if (!audioFile || audioFile.size === 0) {
+      return NextResponse.json({error: 'No valid audio file uploaded.'}, {status: 400});
     }
 
-    const audioDataUri = await fileToDataUri(audioFile as any);
+    // Convert ArrayBuffer to Buffer, then to data URI
+    const buffer = await audioFile.arrayBuffer();
+    const base64 = Buffer.from(buffer).toString('base64');
+    const audioDataUri = `data:${audioFile.type};base64,${base64}`;
+
     const result = await analyzeTrackForGenre({audioDataUri});
     
     return NextResponse.json(result);
