@@ -1,12 +1,6 @@
 'use server';
 
-import { masterTrackWithPresets, MasterTrackWithPresetsOutput } from '@/ai/flows/master-track-with-presets';
-import { z } from 'zod';
-
-const schema = z.object({
-    track: z.any(),
-    preset: z.enum(['EDM', 'Hip-Hop', 'Pop', 'Rock', 'Classical', 'Jazz']),
-});
+import { masterTrackWithPresets, MasterTrackWithPresetsInput, MasterTrackWithPresetsOutput } from '@/ai/flows/master-track-with-presets';
 
 type ActionResponse<T> = {
     status: 'success';
@@ -19,24 +13,23 @@ type ActionResponse<T> = {
 export async function masterTrackAction(
     formData: FormData
 ): Promise<ActionResponse<MasterTrackWithPresetsOutput>> {
-    const parsed = schema.safeParse({
-        track: formData.get('track'),
-        preset: formData.get('preset'),
-    });
-
-    if (!parsed.success) {
-        return {
-            status: 'error',
-            message: 'Invalid form data.',
-        };
-    }
-
-    const { track, preset } = parsed.data;
+    const track = formData.get('track');
+    const presetValue = formData.get('preset');
 
     if (!(track instanceof File)) {
         return {
             status: 'error',
             message: 'Track is not a valid file.',
+        };
+    }
+
+    const preset = presetValue as MasterTrackWithPresetsInput['preset'];
+    const validPresets: MasterTrackWithPresetsInput['preset'][] = ['EDM', 'Hip-Hop', 'Pop', 'Rock', 'Classical', 'Jazz'];
+    
+    if (!preset || !validPresets.includes(preset)) {
+        return {
+            status: 'error',
+            message: 'Invalid preset provided.',
         };
     }
 

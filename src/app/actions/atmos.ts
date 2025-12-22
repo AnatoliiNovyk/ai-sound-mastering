@@ -1,12 +1,6 @@
 'use server';
 
 import { generateDolbyAtmosMaster, GenerateDolbyAtmosMasterOutput } from '@/ai/flows/generate-dolby-atmos-master';
-import { z } from 'zod';
-
-const schema = z.object({
-    stems: z.array(z.any()),
-    layout: z.string(),
-});
 
 type ActionResponse<T> = {
     status: 'success';
@@ -19,21 +13,10 @@ type ActionResponse<T> = {
 export async function generateAtmosMasterAction(
     formData: FormData
 ): Promise<ActionResponse<GenerateDolbyAtmosMasterOutput>> {
-    const parsed = schema.safeParse({
-        stems: formData.getAll('stems'),
-        layout: formData.get('layout'),
-    });
+    const stems = formData.getAll('stems');
+    const layout = formData.get('layout') as string;
 
-    if (!parsed.success) {
-        return {
-            status: 'error',
-            message: 'Invalid form data.',
-        };
-    }
-
-    const { stems, layout } = parsed.data;
-
-    if (!stems.every(stem => stem instanceof File)) {
+    if (!stems || stems.length === 0 || !stems.every(stem => stem instanceof File)) {
         return {
             status: 'error',
             message: 'One or more stems are not valid files.',
@@ -41,6 +24,12 @@ export async function generateAtmosMasterAction(
     }
     const fileStems = stems as File[];
 
+    if (!layout) {
+        return {
+            status: 'error',
+            message: 'Layout configuration is missing.',
+        };
+    }
 
     try {
         const stemsDataUris = await Promise.all(fileStems.map(async (stem) => {

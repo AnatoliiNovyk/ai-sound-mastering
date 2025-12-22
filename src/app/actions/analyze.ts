@@ -1,12 +1,6 @@
 'use server';
 
 import { analyzeTrackForGenre, AnalyzeTrackForGenreOutput } from '@/ai/flows/analyze-track-for-genre';
-import { z } from 'zod';
-
-// Define the schema for the form data, avoiding z.instanceof(File) in server actions
-const schema = z.object({
-    track: z.any(),
-});
 
 type ActionResponse<T> = {
     status: 'success';
@@ -19,18 +13,7 @@ type ActionResponse<T> = {
 export async function analyzeTrackAction(
     formData: FormData
 ): Promise<ActionResponse<AnalyzeTrackForGenreOutput>> {
-    const parsed = schema.safeParse({
-        track: formData.get('track'),
-    });
-
-    if (!parsed.success) {
-        return {
-            status: 'error',
-            message: 'Invalid form data.',
-        };
-    }
-
-    const { track } = parsed.data;
+    const track = formData.get('track');
 
     if (!(track instanceof File)) {
         return {
