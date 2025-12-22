@@ -3,15 +3,6 @@
 import { analyzeTrackForGenre, AnalyzeTrackForGenreOutput } from '@/ai/flows/analyze-track-for-genre';
 import { z } from 'zod';
 
-const fileToDataUri = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-    });
-}
-
 // Define the schema for the form data
 const schema = z.object({
     track: z.instanceof(File),
@@ -42,15 +33,8 @@ export async function analyzeTrackAction(
     const { track } = validatedFields.data;
 
     try {
-        const audioDataUri = await new Promise<string>((resolve, reject) => {
-            const fileReader = new FileReader();
-            fileReader.onload = (e) => resolve(e.target?.result as string);
-            fileReader.onerror = (e) => reject(new Error('File reading failed'));
-            
-            // HACK: Need to polyfill Blob/File for server-side
-            const blob = new Blob([track], { type: track.type });
-            fileReader.readAsDataURL(blob);
-        });
+        const buffer = Buffer.from(await track.arrayBuffer());
+        const audioDataUri = `data:${track.type};base64,${buffer.toString('base64')}`;
 
         const result = await analyzeTrackForGenre({ audioDataUri });
         return { status: 'success', data: result };
