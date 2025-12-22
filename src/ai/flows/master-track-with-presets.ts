@@ -22,7 +22,7 @@ const MasterTrackWithPresetsInputSchema = z.object({
       "The audio file to master, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'." 
     ),
   preset: z
-    .enum(['EDM', 'Hip-Hop', 'Pop', 'Rock', 'Classical', 'Jazz'])
+    .enum(['EDM', 'Hip-Hop', 'Pop', 'Rock', 'Classical', 'Jazz', 'Drum & Bass', 'Neurofunk'])
     .describe('The mastering preset to use.'),
 });
 export type MasterTrackWithPresetsInput = z.infer<typeof MasterTrackWithPresetsInputSchema>;
@@ -42,7 +42,7 @@ const masterTrackWithPresetsPrompt = ai.definePrompt({
   output: {schema: MasterTrackWithPresetsOutputSchema},
   prompt: `You are an expert audio mastering engineer. You will master the provided audio track according to the specified preset.
 
-  The available presets are: EDM, Hip-Hop, Pop, Rock, Classical, Jazz.
+  The available presets are: EDM, Hip-Hop, Pop, Rock, Classical, Jazz, Drum & Bass, Neurofunk.
 
   Input audio: {{media url=audioDataUri}}
   Mastering preset: {{{preset}}}

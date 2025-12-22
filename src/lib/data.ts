@@ -8,6 +8,8 @@ export const masteringPresets: Preset[] = [
   { id: 'rock', name: 'Rock' },
   { id: 'classical', name: 'Classical' },
   { id: 'jazz', name: 'Jazz' },
+  { id: 'drum-and-bass', name: 'Drum & Bass' },
+  { id: 'neurofunk', name: 'Neurofunk' },
 ];
 
 export const streamingPlatforms: StreamingPlatform[] = [
