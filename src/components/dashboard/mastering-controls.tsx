@@ -62,8 +62,6 @@ export function MasteringControls({ isMastering, onMasterTrack, onReferenceUploa
     if (event.target.files && event.target.files[0]) {
       onReferenceUpload(event.target.files[0]);
     }
-    // Reset file input
-    event.target.value = '';
   };
 
   return (

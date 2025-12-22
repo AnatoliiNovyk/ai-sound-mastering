@@ -33,7 +33,6 @@ export default function AtmosPage() {
         if (event.target.files) {
             setStems(prev => [...prev, ...Array.from(event.target.files!)]);
             setResult(null); // Reset result on new file upload
-            event.target.value = "";
         }
     };
 
