@@ -14,31 +14,12 @@ export const config = {
 async function formidableParse(
   req: NextRequest
 ): Promise<{fields: formidable.Fields; files: formidable.Files}> {
-    const formData = await req.formData();
-    const form = formidable({});
-    
-    // We need to convert the FormData to a format that formidable can understand.
-    // This is a bit of a hack, but it works.
-    const formidableReq = {
-        headers: req.headers,
-        [Symbol.asyncIterator]: async function* () {
-            for (const [key, value] of formData.entries()) {
-                if (value instanceof Blob) {
-                    yield `Content-Disposition: form-data; name="${key}"; filename="${value.name}"\r\n`;
-                    yield `Content-Type: ${value.type}\r\n\r\n`;
-                    yield* value.stream();
-                    yield '\r\n';
-                } else {
-                    yield `Content-Disposition: form-data; name="${key}"\r\n\r\n`;
-                    yield value;
-                    yield '\r\n';
-                }
-            }
-        }
-    } as any;
-
     return new Promise((resolve, reject) => {
-        form.parse(formidableReq, (err, fields, files) => {
+        const form = formidable({});
+        // The 'req' object in App Router is not a standard Node.js request object.
+        // We need to adapt it to what formidable expects.
+        // This is a common pattern for using formidable with Next.js App Router.
+        form.parse(req as any, (err, fields, files) => {
             if (err) {
                 return reject(err);
             }
