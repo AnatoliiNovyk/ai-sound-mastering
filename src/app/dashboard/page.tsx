@@ -7,8 +7,6 @@ import { PlayerControls } from '@/components/dashboard/player-controls';
 import { UploadCard } from '@/components/dashboard/upload-card';
 import { useToast } from '@/hooks/use-toast';
 import type { MasterTrackWithPresetsInput } from '@/ai/flows/master-track-with-presets';
-import { analyzeTrackAction } from '@/app/actions/analyze';
-import { fileToDataUri } from '@/lib/file-utils';
 
 export default function DashboardPage() {
   const [track, setTrack] = useState<File | null>(null);
@@ -20,6 +18,17 @@ export default function DashboardPage() {
   const [referenceTrackUrl, setReferenceTrackUrl] = useState<string | null>(null);
   const { toast } = useToast();
   
+  const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Cleanup interval on component unmount
+  useEffect(() => {
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+      }
+    };
+  }, []);
+
   const handleUpload = async (file: File) => {
     if (!file || file.size === 0) {
       toast({
@@ -36,10 +45,28 @@ export default function DashboardPage() {
     setMasteredTrackUrl(null);
     setReferenceTrackUrl(null);
     setIsLoading(true);
-  
+
+    const formData = new FormData();
+    formData.append('audioFile', file);
+
     try {
-      const dataUri = await fileToDataUri(file);
-      const result = await analyzeTrackAction({ audioDataUri: dataUri });
+        const response = await fetch('/api/analyze', {
+            method: 'POST',
+            body: formData,
+        });
+
+        if (!response.ok) {
+            let errorText = 'Не вдалося проаналізувати трек.';
+            try {
+                const errorJson = await response.json();
+                errorText = errorJson.error || errorText;
+            } catch (e) {
+              // ignore if response is not json
+            }
+            throw new Error(errorText);
+        }
+
+        const result = await response.json();
   
       setAnalysisResult({
         trackName: file.name,
@@ -107,12 +134,11 @@ export default function DashboardPage() {
       const { jobId } = await response.json();
   
       // Start polling for the result
-      const pollInterval = setInterval(async () => {
+      pollIntervalRef.current = setInterval(async () => {
         try {
           const statusResponse = await fetch(`/api/master?jobId=${jobId}`);
           if (!statusResponse.ok) {
-            // Stop polling on server error
-            clearInterval(pollInterval);
+            if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
             setIsMastering(false);
             toast({
               title: 'Помилка перевірки статусу',
@@ -125,7 +151,7 @@ export default function DashboardPage() {
           const result = await statusResponse.json();
   
           if (result.status === 'completed') {
-            clearInterval(pollInterval);
+            if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
             setMasteredTrackUrl(result.url);
             setIsMastering(false);
             toast({
@@ -133,7 +159,7 @@ export default function DashboardPage() {
               description: 'Трек успішно оброблено.',
             });
           } else if (result.status === 'failed') {
-            clearInterval(pollInterval);
+            if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
             setIsMastering(false);
             toast({
               title: 'Помилка мастерингу',
@@ -141,9 +167,8 @@ export default function DashboardPage() {
               variant: 'destructive',
             });
           }
-          // If status is 'processing', do nothing and wait for the next poll
         } catch (pollError) {
-          clearInterval(pollInterval);
+          if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
           setIsMastering(false);
           console.error('Polling error:', pollError);
           toast({
@@ -152,7 +177,7 @@ export default function DashboardPage() {
             variant: 'destructive',
           });
         }
-      }, 3000); // Poll every 3 seconds
+      }, 3000);
     } catch (error) {
       setIsMastering(false);
       const errorMessage =

@@ -1,5 +1,5 @@
 import {NextRequest, NextResponse} from 'next/server';
-import {type NextApiRequest, type NextApiResponse} from 'next';
+import {type NextApiRequest} from 'next';
 import formidable from 'formidable';
 import {
   masterTrackWithPresets,
@@ -44,6 +44,9 @@ export async function POST(req: NextRequest) {
     if (!audioFile) {
       return NextResponse.json({error: 'No audio file uploaded.'}, {status: 400});
     }
+     if (audioFile.size === 0) {
+      return NextResponse.json({ error: "Empty file uploaded." }, { status: 400 });
+    }
     if (!preset) {
       return NextResponse.json({error: 'Preset is required.'}, {status: 400});
     }
@@ -67,7 +70,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({jobId});
   } catch (error) {
     console.error('Error handling POST request:', error);
-    return NextResponse.json({error: 'Error processing request.'}, {status: 500});
+    const errorMessage = error instanceof Error ? error.message : 'Error processing request.';
+    return NextResponse.json({error: errorMessage}, {status: 500});
   }
 }
 
