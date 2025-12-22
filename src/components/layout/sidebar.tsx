@@ -4,13 +4,14 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { LayoutGrid, Music, Folder, Settings, LifeBuoy, Waves } from 'lucide-react';
+import { LayoutGrid, Music, Folder, Settings, LifeBuoy, Waves, Layers } from 'lucide-react';
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutGrid, label: 'Dashboard' },
   { href: '/dashboard/projects', icon: Folder, label: 'Projects' },
   { href: '/dashboard/tracks', icon: Music, label: 'Tracks' },
+  { href: '/dashboard/atmos', icon: Layers, label: 'Atmos'},
   { href: '/dashboard/settings', icon: Settings, label: 'Settings' },
 ];
 
