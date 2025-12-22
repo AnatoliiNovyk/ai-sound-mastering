@@ -4,7 +4,7 @@ import { masterTrackWithPresets, MasterTrackWithPresetsOutput } from '@/ai/flows
 import { z } from 'zod';
 
 const schema = z.object({
-    track: z.instanceof(File),
+    track: z.any(),
     preset: z.enum(['EDM', 'Hip-Hop', 'Pop', 'Rock', 'Classical', 'Jazz']),
 });
 
@@ -19,19 +19,26 @@ type ActionResponse<T> = {
 export async function masterTrackAction(
     formData: FormData
 ): Promise<ActionResponse<MasterTrackWithPresetsOutput>> {
-    const validatedFields = schema.safeParse({
+    const parsed = schema.safeParse({
         track: formData.get('track'),
         preset: formData.get('preset'),
     });
 
-    if (!validatedFields.success) {
+    if (!parsed.success) {
         return {
             status: 'error',
             message: 'Invalid form data.',
         };
     }
 
-    const { track, preset } = validatedFields.data;
+    const { track, preset } = parsed.data;
+
+    if (!(track instanceof File)) {
+        return {
+            status: 'error',
+            message: 'Track is not a valid file.',
+        };
+    }
 
     try {
         const buffer = Buffer.from(await track.arrayBuffer());
@@ -42,6 +49,7 @@ export async function masterTrackAction(
 
     } catch (error) {
         console.error('Error in masterTrackAction:', error);
-        return { status: 'error', message: 'Failed to master track.' };
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        return { status: 'error', message: `Failed to master track: ${errorMessage}` };
     }
 }

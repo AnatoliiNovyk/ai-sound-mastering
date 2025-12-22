@@ -3,9 +3,9 @@
 import { analyzeTrackForGenre, AnalyzeTrackForGenreOutput } from '@/ai/flows/analyze-track-for-genre';
 import { z } from 'zod';
 
-// Define the schema for the form data
+// Define the schema for the form data, avoiding z.instanceof(File) in server actions
 const schema = z.object({
-    track: z.instanceof(File),
+    track: z.any(),
 });
 
 type ActionResponse<T> = {
@@ -19,18 +19,25 @@ type ActionResponse<T> = {
 export async function analyzeTrackAction(
     formData: FormData
 ): Promise<ActionResponse<AnalyzeTrackForGenreOutput>> {
-    const validatedFields = schema.safeParse({
+    const parsed = schema.safeParse({
         track: formData.get('track'),
     });
 
-    if (!validatedFields.success) {
+    if (!parsed.success) {
         return {
             status: 'error',
             message: 'Invalid form data.',
         };
     }
-    
-    const { track } = validatedFields.data;
+
+    const { track } = parsed.data;
+
+    if (!(track instanceof File)) {
+        return {
+            status: 'error',
+            message: 'Track is not a valid file.',
+        };
+    }
 
     try {
         const buffer = Buffer.from(await track.arrayBuffer());
@@ -41,6 +48,7 @@ export async function analyzeTrackAction(
 
     } catch (error) {
         console.error('Error in analyzeTrackAction:', error);
-        return { status: 'error', message: 'Failed to analyze track.' };
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        return { status: 'error', message: `Failed to analyze track: ${errorMessage}` };
     }
 }
