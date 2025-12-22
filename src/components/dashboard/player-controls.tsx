@@ -8,6 +8,7 @@ import { Play, Pause } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
 
 interface PlayerControlsProps {
   trackName: string;
@@ -20,43 +21,84 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl }: PlayerCo
   const [progress, setProgress] = useState([0]);
   const [useMastered, setUseMastered] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  
+  const currentUrl = (useMastered && masteredUrl) ? masteredUrl : originalUrl;
 
   useEffect(() => {
-    if (audioRef.current) {
-        audioRef.current.src = (useMastered && masteredUrl) ? masteredUrl : originalUrl || '';
-        if (isPlaying) {
-            audioRef.current.play().catch(e => console.error("Playback error:", e));
+    // When the component mounts, or when the urls change, set the initial source
+    if (audioRef.current && currentUrl) {
+        if(audioRef.current.src !== currentUrl) {
+            audioRef.current.src = currentUrl;
+            // When src changes, we might want to start from the beginning
+            audioRef.current.currentTime = 0;
+            setProgress([0]);
+            if (isPlaying) {
+                audioRef.current.play().catch(e => console.error("Playback error on URL change:", e));
+            }
         }
     }
+    
+    // When masteredUrl becomes available, switch to it
+    if(masteredUrl && !useMastered) {
+        setUseMastered(true);
+    }
+
   }, [useMastered, originalUrl, masteredUrl]);
 
-  const togglePlay = () => {
-    if (audioRef.current) {
-      if (isPlaying) {
-        audioRef.current.pause();
-      } else {
-        audioRef.current.play().catch(e => console.error("Playback error:", e));
-      }
-      setIsPlaying(!isPlaying);
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const setAudioData = () => {
+        setDuration(audio.duration);
+        setCurrentTime(audio.currentTime);
     }
+
+    const setAudioTime = () => {
+        const newProgress = (audio.currentTime / audio.duration) * 100;
+        setProgress([newProgress]);
+        setCurrentTime(audio.currentTime);
+    }
+
+    audio.addEventListener('loadeddata', setAudioData);
+    audio.addEventListener('timeupdate', setAudioTime);
+    audio.addEventListener('ended', () => setIsPlaying(false));
+
+
+    return () => {
+      audio.removeEventListener('loadeddata', setAudioData);
+      audio.removeEventListener('timeupdate', setAudioTime);
+      audio.removeEventListener('ended', () => setIsPlaying(false));
+    }
+  }, []);
+
+  const togglePlay = () => {
+    if (!audioRef.current || !currentUrl) return;
+
+    if (audioRef.current.src !== currentUrl) {
+        audioRef.current.src = currentUrl;
+    }
+
+    if (isPlaying) {
+      audioRef.current.pause();
+    } else {
+      audioRef.current.play().catch(e => console.error("Playback error:", e));
+    }
+    setIsPlaying(!isPlaying);
   };
 
-  const handleTimeUpdate = () => {
-    if (audioRef.current) {
-        const newProgress = (audioRef.current.currentTime / audioRef.current.duration) * 100;
-        setProgress([newProgress]);
-    }
-  }
 
   const handleSeek = (value: number[]) => {
     if (audioRef.current) {
-        audioRef.current.currentTime = (value[0] / 100) * audioRef.current.duration;
+        audioRef.current.currentTime = (value[0] / 100) * duration;
         setProgress(value);
     }
   }
 
   const formatTime = (time: number) => {
-    if (isNaN(time)) return '0:00';
+    if (isNaN(time) || time === Infinity) return '0:00';
     const minutes = Math.floor(time / 60);
     const seconds = Math.floor(time % 60).toString().padStart(2, '0');
     return `${minutes}:${seconds}`;
@@ -66,7 +108,7 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl }: PlayerCo
     <Card>
       <CardContent className="p-6 flex flex-col sm:flex-row items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={togglePlay}>
+          <Button variant="ghost" size="icon" onClick={togglePlay} disabled={!originalUrl}>
             {isPlaying ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
           </Button>
           <div>
@@ -76,9 +118,9 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl }: PlayerCo
         </div>
 
         <div className="w-full sm:w-1/2 flex items-center gap-4">
-          <span className="text-xs text-muted-foreground">{formatTime(audioRef.current?.currentTime ?? 0)}</span>
-          <Slider value={progress} onValueChange={handleSeek} />
-          <span className="text-xs text-muted-foreground">{formatTime(audioRef.current?.duration ?? 0)}</span>
+          <span className="text-xs text-muted-foreground">{formatTime(currentTime)}</span>
+          <Slider value={progress} onValueChange={handleSeek} disabled={!originalUrl} />
+          <span className="text-xs text-muted-foreground">{formatTime(duration)}</span>
         </div>
 
         <div className="flex items-center gap-3">
@@ -94,9 +136,7 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl }: PlayerCo
       </CardContent>
       <audio 
         ref={audioRef}
-        onTimeUpdate={handleTimeUpdate}
         onLoadedData={() => setProgress([0])}
-        onEnded={() => setIsPlaying(false)}
       />
     </Card>
   );

@@ -21,7 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { UploadCloud, Layers, Loader2, FileMusic, X, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { generateDolbyAtmosMaster } from '@/ai/flows/generate-dolby-atmos-master';
+import { generateAtmosMasterAction } from '@/app/actions/atmos';
 
 
 export default function AtmosPage() {
@@ -35,21 +35,14 @@ export default function AtmosPage() {
         if (event.target.files) {
             setStems(prev => [...prev, ...Array.from(event.target.files!)]);
             setResult(null); // Reset result on new file upload
+            // Reset the input value to allow uploading the same file again
+            event.target.value = "";
         }
     };
 
     const removeFile = (fileName: string) => {
         setStems(prev => prev.filter(file => file.name !== fileName));
     };
-
-    const fileToDataUri = (file: File): Promise<string> => {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result as string);
-            reader.onerror = reject;
-            reader.readAsDataURL(file);
-        });
-    }
 
     const handleGenerate = async () => {
         if (stems.length < 2) {
@@ -66,21 +59,27 @@ export default function AtmosPage() {
         toast({ title: "Починаємо генерацію...", description: "Процес може зайняти кілька хвилин." });
 
         try {
-            const stemsDataUris = await Promise.all(stems.map(fileToDataUri));
-            
-            const response = await generateDolbyAtmosMaster({
-                stemsDataUris,
-                layoutConfig: layout
+            const formData = new FormData();
+            stems.forEach(stem => {
+                formData.append('stems', stem);
             });
+            formData.append('layout', layout);
 
-            setResult(response);
-            toast({ title: "Успіх!", description: "Dolby Atmos майстер успішно згенеровано." });
+            const response = await generateAtmosMasterAction(formData);
+
+            if (response.status === 'success') {
+                setResult(response.data);
+                toast({ title: "Успіх!", description: "Dolby Atmos майстер успішно згенеровано." });
+            } else {
+                throw new Error(response.message);
+            }
 
         } catch (error) {
             console.error("Atmos generation error:", error);
+            const errorMessage = error instanceof Error ? error.message : "Не вдалося створити Atmos майстер.";
             toast({ 
                 title: "Помилка генерації", 
-                description: "Не вдалося створити Atmos майстер. Спробуйте ще раз.",
+                description: errorMessage,
                 variant: "destructive"
             });
         } finally {
