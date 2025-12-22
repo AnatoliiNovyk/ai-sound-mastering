@@ -9,18 +9,18 @@ import { useToast } from '@/hooks/use-toast';
 import type { MasterTrackWithPresetsInput } from '@/ai/flows/master-track-with-presets';
 import { analyzeTrackAction } from '@/app/actions/analyze';
 import { masterTrackAction } from '@/app/actions/master';
+import { fileToDataUri } from '@/lib/file-utils';
 
 export default function DashboardPage() {
   const [track, setTrack] = useState<File | null>(null);
   const [trackUrl, setTrackUrl] = useState<string | null>(null);
+  const [audioDataUri, setAudioDataUri] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isMastering, setIsMastering] = useState(false);
   const [masteredTrackUrl, setMasteredTrackUrl] = useState<string | null>(null);
   const [referenceTrackUrl, setReferenceTrackUrl] = useState<string | null>(null);
   const { toast } = useToast();
-  
-  const uploadFormRef = useRef<HTMLFormElement>(null);
   
   const handleUpload = async (file: File) => {
     if (!file || file.size === 0) {
@@ -40,11 +40,11 @@ export default function DashboardPage() {
     setMasteredTrackUrl(null); 
     setReferenceTrackUrl(null);
 
-    const formData = new FormData();
-    formData.append('track', file);
-
     try {
-      const result = await analyzeTrackAction(formData);
+      const dataUri = await fileToDataUri(file);
+      setAudioDataUri(dataUri);
+
+      const result = await analyzeTrackAction({ audioDataUri: dataUri });
       
       setAnalysisResult({
         trackName: file.name,
@@ -65,15 +65,14 @@ export default function DashboardPage() {
          description: errorMessage,
          variant: "destructive",
        });
-       // Keep the track loaded even if analysis fails
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleMastering = async (preset: MasterTrackWithPresetsInput['preset']) => {
-    if (!track) {
-        toast({ title: "Помилка", description: "Спочатку завантажте аудіофайл.", variant: "destructive" });
+    if (!audioDataUri) {
+        toast({ title: "Помилка", description: "Спочатку завантажте та проаналізуйте аудіофайл.", variant: "destructive" });
         return;
     }
     setIsMastering(true);
@@ -81,12 +80,8 @@ export default function DashboardPage() {
     
     toast({ title: "Мастеринг розпочато...", description: "Це може зайняти деякий час." });
 
-    const formData = new FormData();
-    formData.append('track', track);
-    formData.append('preset', preset);
-
     try {
-        const result = await masterTrackAction(formData);
+        const result = await masterTrackAction({ audioDataUri, preset });
         setMasteredTrackUrl(result.masteredAudioDataUri);
         toast({ title: "Успіх!", description: "Трек успішно оброблено." });
 
@@ -110,13 +105,13 @@ export default function DashboardPage() {
   if (!track) {
     return (
       <div className="flex items-center justify-center h-full">
-        <form ref={uploadFormRef} className="w-full max-w-2xl">
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold">Ласкаво просимо до AuraMaster</h1>
-            <p className="text-muted-foreground">Почніть із завантаження треку для аналізу та мастерингу.</p>
+          <div className="w-full max-w-2xl">
+            <div className="text-center mb-8">
+                <h1 className="text-3xl font-bold">Ласкаво просимо до AuraMaster</h1>
+                <p className="text-muted-foreground">Почніть із завантаження треку для аналізу та мастерингу.</p>
+            </div>
+            <UploadCard onUpload={handleUpload} isLoading={isLoading}/>
           </div>
-          <UploadCard onUpload={handleUpload} isLoading={isLoading}/>
-        </form>
       </div>
     );
   }

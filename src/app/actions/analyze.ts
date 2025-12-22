@@ -1,13 +1,10 @@
 'use server';
 
-import { analyzeTrackForGenre, AnalyzeTrackForGenreOutput } from '@/ai/flows/analyze-track-for-genre';
-import { fileToDataUri } from './utils';
+import { analyzeTrackForGenre, AnalyzeTrackForGenreInput, AnalyzeTrackForGenreOutput } from '@/ai/flows/analyze-track-for-genre';
 
-export async function analyzeTrackAction(formData: FormData): Promise<AnalyzeTrackForGenreOutput> {
-    const trackFile = formData.get('track') as File;
-    if (!trackFile || trackFile.size === 0) {
-        throw new Error("Файл треку не було завантажено або він порожній.");
+export async function analyzeTrackAction(input: AnalyzeTrackForGenreInput): Promise<AnalyzeTrackForGenreOutput> {
+    if (!input.audioDataUri) {
+        throw new Error("Аудіодані не надано.");
     }
-    const audioDataUri = await fileToDataUri(trackFile);
-    return await analyzeTrackForGenre({ audioDataUri });
+    return await analyzeTrackForGenre(input);
 }
