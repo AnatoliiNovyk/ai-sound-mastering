@@ -21,7 +21,12 @@ async function processMasteringJob(jobId: string, audioDataUri: string, preset: 
         jobStore.set(jobId, { status: 'completed', url: result.masteredAudioDataUri });
     } catch (error) {
         console.error(`Mastering job ${jobId} failed:`, error);
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        let errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        
+        if (typeof errorMessage === 'string' && errorMessage.includes('503')) {
+            errorMessage = 'Модель перевантажена. Будь ласка, спробуйте пізніше.';
+        }
+        
         jobStore.set(jobId, { status: 'failed', error: errorMessage });
     }
 }
@@ -56,8 +61,8 @@ export async function POST(req: NextRequest) {
     let errorMessage = error instanceof Error ? error.message : 'Error processing request.';
     let status = 500;
     
-    // Check for specific service unavailable error
-    if (typeof errorMessage === 'string' && errorMessage.includes('503') && errorMessage.includes('Service Unavailable')) {
+    // Check for specific service unavailable error from the initial error handling, if any
+    if (typeof errorMessage === 'string' && errorMessage.includes('503')) {
         status = 503;
         errorMessage = 'Модель перевантажена. Будь ласка, спробуйте пізніше.';
     }

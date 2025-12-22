@@ -160,12 +160,13 @@ export default function DashboardPage() {
   
       if (!response.ok) {
         let errorText = 'Не вдалося розпочати мастеринг.';
+        // Always expect JSON, even for errors
         try {
             const errorJson = await response.json();
             errorText = errorJson.error || errorText;
         } catch (e) {
-            // Fallback for non-JSON responses
-            errorText = await response.text();
+            // Fallback for non-JSON responses, which shouldn't happen with the corrected API
+            errorText = `Помилка сервера: ${response.status} ${response.statusText}`;
         }
         throw new Error(errorText);
       }
