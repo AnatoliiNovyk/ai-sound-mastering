@@ -65,19 +65,19 @@ export default function ProjectsPage() {
       <CardHeader>
         <div className="flex justify-between items-start">
           <div>
-            <CardTitle>Projects</CardTitle>
+            <CardTitle>Проекти</CardTitle>
             <CardDescription>
-              Your mastering projects are listed here.
+              Тут знаходиться список ваших проектів для мастерингу.
             </CardDescription>
           </div>
           <div className="flex gap-2">
             <Button variant="outline">
                 <ListFilter className="mr-2 h-4 w-4" />
-                Filter
+                Фільтр
             </Button>
             <Button>
                 <FolderPlus className="mr-2 h-4 w-4" />
-                New Project
+                Новий проект
             </Button>
           </div>
         </div>
@@ -86,12 +86,12 @@ export default function ProjectsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Project Name</TableHead>
-              <TableHead>Tracks</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Created At</TableHead>
+              <TableHead>Назва проекту</TableHead>
+              <TableHead>Треки</TableHead>
+              <TableHead>Статус</TableHead>
+              <TableHead>Дата створення</TableHead>
               <TableHead>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">Дії</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -116,7 +116,7 @@ export default function ProjectsPage() {
                 <TableCell>{project.createdAt}</TableCell>
                 <TableCell>
                   <Button variant="ghost" size="sm">
-                    View
+                    Переглянути
                   </Button>
                 </TableCell>
               </TableRow>
