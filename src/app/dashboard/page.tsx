@@ -18,6 +18,7 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isMastering, setIsMastering] = useState(false);
   const [masteredAudioUrl, setMasteredAudioUrl] = useState<string | null>(null);
+  const [referenceTrackUrl, setReferenceTrackUrl] = useState<string | null>(null);
   const { toast } = useToast();
 
   const handleUpload = async (file: File) => {
@@ -28,6 +29,7 @@ export default function DashboardPage() {
     setIsLoading(true);
     setAnalysisResult(null);
     setMasteredAudioUrl(null); // Reset previous mastering result
+    setReferenceTrackUrl(null); // Reset reference track on new upload
 
     try {
       const formData = new FormData();
@@ -91,6 +93,11 @@ export default function DashboardPage() {
     }
   };
 
+  const handleReferenceUpload = (file: File) => {
+    setReferenceTrackUrl(URL.createObjectURL(file));
+    toast({ title: "Референс завантажено", description: file.name });
+  };
+
 
   if (!track) {
     return (
@@ -109,7 +116,11 @@ export default function DashboardPage() {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
       <div className="xl:col-span-4">
-        <MasteringControls onMasterTrack={handleMastering} isMastering={isMastering} />
+        <MasteringControls 
+          onMasterTrack={handleMastering} 
+          isMastering={isMastering}
+          onReferenceUpload={handleReferenceUpload}
+        />
       </div>
       <div className="xl:col-span-8 space-y-8">
         <AnalysisView isLoading={isLoading} result={analysisResult} />
@@ -117,6 +128,7 @@ export default function DashboardPage() {
           trackName={track.name} 
           originalUrl={trackUrl}
           masteredUrl={masteredAudioUrl}
+          referenceUrl={referenceTrackUrl}
         />
       </div>
     </div>

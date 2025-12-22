@@ -27,22 +27,24 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Separator } from '@/components/ui/separator';
 import { masteringPresets, streamingPlatforms } from '@/lib/data';
-import { useState } from 'react';
-import { Loader2, Zap } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Loader2, Zap, Upload } from 'lucide-react';
 import type { MasterTrackWithPresetsInput } from '@/ai/flows/master-track-with-presets';
 import { useToast } from '@/hooks/use-toast';
 
 interface MasteringControlsProps {
     isMastering: boolean;
     onMasterTrack: (preset: MasterTrackWithPresetsInput['preset']) => void;
+    onReferenceUpload: (file: File) => void;
 }
 
-export function MasteringControls({ isMastering, onMasterTrack }: MasteringControlsProps) {
+export function MasteringControls({ isMastering, onMasterTrack, onReferenceUpload }: MasteringControlsProps) {
   const [preset, setPreset] = useState<MasterTrackWithPresetsInput['preset'] | undefined>();
   const [intensity, setIntensity] = useState([50]);
   const [lufs, setLufs] = useState([-14]);
   const [limiter, setLimiter] = useState([75]);
   const { toast } = useToast();
+  const referenceInputRef = useRef<HTMLInputElement>(null);
 
   const handleMasterClick = () => {
     if (!preset) {
@@ -55,6 +57,14 @@ export function MasteringControls({ isMastering, onMasterTrack }: MasteringContr
     }
     onMasterTrack(preset);
   }
+
+  const handleReferenceFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files[0]) {
+      onReferenceUpload(event.target.files[0]);
+    }
+    // Reset file input
+    event.target.value = '';
+  };
 
   return (
     <Card className="sticky top-24">
@@ -149,6 +159,27 @@ export function MasteringControls({ isMastering, onMasterTrack }: MasteringContr
             </AccordionContent>
           </AccordionItem>
         </Accordion>
+
+        <Separator />
+
+        <div className="space-y-2">
+          <Label>A/B Тестування</Label>
+          <input 
+            type="file" 
+            ref={referenceInputRef} 
+            className="hidden"
+            onChange={handleReferenceFileChange}
+            accept="audio/*"
+          />
+          <Button 
+            variant="outline" 
+            className="w-full" 
+            onClick={() => referenceInputRef.current?.click()}
+          >
+            <Upload className="mr-2 h-4 w-4" />
+            Завантажити референс
+          </Button>
+        </div>
       </CardContent>
       <CardFooter>
         <Button className="w-full" size="lg" onClick={handleMasterClick} disabled={isMastering}>

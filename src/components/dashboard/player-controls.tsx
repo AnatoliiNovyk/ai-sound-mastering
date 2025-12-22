@@ -7,79 +7,94 @@ import { Button } from '@/components/ui/button';
 import { Play, Pause } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
+
+type AudioSource = 'original' | 'master' | 'reference';
 
 interface PlayerControlsProps {
   trackName: string;
   originalUrl: string | null;
   masteredUrl: string | null;
+  referenceUrl: string | null;
 }
 
-export function PlayerControls({ trackName, originalUrl, masteredUrl }: PlayerControlsProps) {
+export function PlayerControls({ trackName, originalUrl, masteredUrl, referenceUrl }: PlayerControlsProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState([0]);
-  const [useMastered, setUseMastered] = useState(false);
+  const [activeSource, setActiveSource] = useState<AudioSource>('original');
   const audioRef = useRef<HTMLAudioElement>(null);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   
-  const currentUrl = (useMastered && masteredUrl) ? masteredUrl : originalUrl;
+  const sources: Record<AudioSource, string | null> = {
+    original: originalUrl,
+    master: masteredUrl,
+    reference: referenceUrl
+  };
+
+  const currentUrl = sources[activeSource];
 
   useEffect(() => {
-    // When the component mounts, or when the urls change, set the initial source
-    if (audioRef.current && currentUrl) {
-        if(audioRef.current.src !== currentUrl) {
-            audioRef.current.src = currentUrl;
-            // When src changes, we might want to start from the beginning
-            audioRef.current.currentTime = 0;
-            setProgress([0]);
-            if (isPlaying) {
-                audioRef.current.play().catch(e => console.error("Playback error on URL change:", e));
-            }
-        }
+    // Automatically switch to master when it becomes available
+    if(masteredUrl && activeSource === 'original') {
+        setActiveSource('master');
     }
-    
-    // When masteredUrl becomes available, switch to it
-    if(masteredUrl && !useMastered) {
-        setUseMastered(true);
+    // If the current source becomes unavailable (e.g., new track uploaded), switch back to original
+    if (!currentUrl) {
+      setActiveSource('original');
     }
-
-  }, [useMastered, originalUrl, masteredUrl]);
+  }, [masteredUrl, referenceUrl, currentUrl, activeSource]);
 
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
+    let wasPlaying = isPlaying;
+
+    if (currentUrl && audio.src !== currentUrl) {
+        const storedTime = audio.currentTime;
+        audio.src = currentUrl;
+        audio.load();
+        audio.currentTime = storedTime; // Try to keep the position
+        if (wasPlaying) {
+            audio.play().catch(e => console.error("Playback error on source change:", e));
+        }
+    }
+
     const setAudioData = () => {
-        setDuration(audio.duration);
-        setCurrentTime(audio.currentTime);
+        if (isFinite(audio.duration)) {
+            setDuration(audio.duration);
+        }
     }
 
     const setAudioTime = () => {
-        const newProgress = (audio.currentTime / audio.duration) * 100;
-        setProgress([newProgress]);
-        setCurrentTime(audio.currentTime);
+        if (isFinite(audio.duration)) {
+            const newProgress = (audio.currentTime / audio.duration) * 100;
+            setProgress([newProgress]);
+            setCurrentTime(audio.currentTime);
+        }
     }
-
+    
+    const handleEnded = () => {
+        setIsPlaying(false);
+        setProgress([0]);
+        setCurrentTime(0);
+    }
+    
     audio.addEventListener('loadeddata', setAudioData);
     audio.addEventListener('timeupdate', setAudioTime);
-    audio.addEventListener('ended', () => setIsPlaying(false));
-
+    audio.addEventListener('ended', handleEnded);
 
     return () => {
       audio.removeEventListener('loadeddata', setAudioData);
       audio.removeEventListener('timeupdate', setAudioTime);
-      audio.removeEventListener('ended', () => setIsPlaying(false));
+      audio.removeEventListener('ended', handleEnded);
     }
-  }, []);
+  }, [currentUrl]); // Rerun effect when a new source URL is determined
 
   const togglePlay = () => {
     if (!audioRef.current || !currentUrl) return;
-
-    if (audioRef.current.src !== currentUrl) {
-        audioRef.current.src = currentUrl;
-    }
 
     if (isPlaying) {
       audioRef.current.pause();
@@ -91,14 +106,14 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl }: PlayerCo
 
 
   const handleSeek = (value: number[]) => {
-    if (audioRef.current) {
+    if (audioRef.current && isFinite(duration)) {
         audioRef.current.currentTime = (value[0] / 100) * duration;
         setProgress(value);
     }
   }
 
   const formatTime = (time: number) => {
-    if (isNaN(time) || time === Infinity) return '0:00';
+    if (isNaN(time) || !isFinite(time)) return '0:00';
     const minutes = Math.floor(time / 60);
     const seconds = Math.floor(time % 60).toString().padStart(2, '0');
     return `${minutes}:${seconds}`;
@@ -119,24 +134,40 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl }: PlayerCo
 
         <div className="w-full sm:w-1/2 flex items-center gap-4">
           <span className="text-xs text-muted-foreground">{formatTime(currentTime)}</span>
-          <Slider value={progress} onValueChange={handleSeek} disabled={!originalUrl} />
+          <Slider value={progress} onValueChange={handleSeek} disabled={!originalUrl || !isFinite(duration)} />
           <span className="text-xs text-muted-foreground">{formatTime(duration)}</span>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Label htmlFor="ab-switch" className="text-sm text-muted-foreground">Оригінал</Label>
-          <Switch 
-            id="ab-switch" 
-            checked={useMastered}
-            onCheckedChange={setUseMastered}
-            disabled={!masteredUrl}
-          />
-          <Label htmlFor="ab-switch" className={cn("text-sm font-medium", masteredUrl ? "text-primary" : "text-muted-foreground")}>Мастер</Label>
-        </div>
+        <RadioGroup 
+            value={activeSource} 
+            onValueChange={(value) => setActiveSource(value as AudioSource)} 
+            className="flex items-center gap-4"
+        >
+            <div className="flex items-center space-x-2">
+                <RadioGroupItem value="original" id="r-original" />
+                <Label htmlFor="r-original" className="text-sm">Оригінал</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+                <RadioGroupItem value="master" id="r-master" disabled={!masteredUrl} />
+                <Label htmlFor="r-master" className={cn("text-sm", !masteredUrl && "text-muted-foreground")}>Мастер</Label>
+            </div>
+            {referenceUrl && (
+                <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="reference" id="r-reference" />
+                    <Label htmlFor="r-reference" className="text-sm">Референс</Label>
+                </div>
+            )}
+        </RadioGroup>
+
       </CardContent>
       <audio 
         ref={audioRef}
-        onLoadedData={() => setProgress([0])}
+        src={originalUrl ?? undefined}
+        onLoadedData={() => {
+            if(audioRef.current) {
+                setDuration(audioRef.current.duration);
+            }
+        }}
       />
     </Card>
   );
