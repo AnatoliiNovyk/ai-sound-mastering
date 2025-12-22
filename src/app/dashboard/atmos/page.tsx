@@ -21,7 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { UploadCloud, Layers, Loader2, FileMusic, X, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { generateAtmosMasterAction } from '@/app/actions/atmos';
+import { generateDolbyAtmosMaster } from '@/ai/flows/generate-dolby-atmos-master';
 
 
 export default function AtmosPage() {
@@ -31,11 +31,19 @@ export default function AtmosPage() {
     const { toast } = useToast();
     const [result, setResult] = useState<{atmosMaster: string, stereoDownmix: string} | null>(null);
 
+    const fileToDataUri = (file: File): Promise<string> => {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+    };
+
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         if (event.target.files) {
             setStems(prev => [...prev, ...Array.from(event.target.files!)]);
             setResult(null); // Reset result on new file upload
-            // Reset the input value to allow uploading the same file again
             event.target.value = "";
         }
     };
@@ -59,20 +67,12 @@ export default function AtmosPage() {
         toast({ title: "Починаємо генерацію...", description: "Процес може зайняти кілька хвилин." });
 
         try {
-            const formData = new FormData();
-            stems.forEach(stem => {
-                formData.append('stems', stem);
-            });
-            formData.append('layout', layout);
+            const stemsDataUris = await Promise.all(stems.map(fileToDataUri));
 
-            const response = await generateAtmosMasterAction(formData);
+            const response = await generateDolbyAtmosMaster({ stemsDataUris, layoutConfig: layout });
 
-            if (response.status === 'success') {
-                setResult(response.data);
-                toast({ title: "Успіх!", description: "Dolby Atmos майстер успішно згенеровано." });
-            } else {
-                throw new Error(response.message);
-            }
+            setResult(response);
+            toast({ title: "Успіх!", description: "Dolby Atmos майстер успішно згенеровано." });
 
         } catch (error) {
             console.error("Atmos generation error:", error);

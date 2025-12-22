@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from 'react';
@@ -6,20 +5,29 @@ import { AnalysisView, type AnalysisResult } from '@/components/dashboard/analys
 import { MasteringControls } from '@/components/dashboard/mastering-controls';
 import { PlayerControls } from '@/components/dashboard/player-controls';
 import { UploadCard } from '@/components/dashboard/upload-card';
-import type { MasterTrackWithPresetsInput } from '@/ai/flows/master-track-with-presets';
+import { analyzeTrackForGenre } from '@/ai/flows/analyze-track-for-genre';
+import { masterTrackWithPresets, type MasterTrackWithPresetsInput } from '@/ai/flows/master-track-with-presets';
 import { useToast } from '@/hooks/use-toast';
-import { analyzeTrackAction } from '@/app/actions/analyze';
-import { masterTrackAction } from '@/app/actions/master';
 
 export default function DashboardPage() {
   const [track, setTrack] = useState<File | null>(null);
   const [trackUrl, setTrackUrl] = useState<string | null>(null);
+  const [audioDataUri, setAudioDataUri] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isMastering, setIsMastering] = useState(false);
   const [masteredAudioUrl, setMasteredAudioUrl] = useState<string | null>(null);
   const [referenceTrackUrl, setReferenceTrackUrl] = useState<string | null>(null);
   const { toast } = useToast();
+  
+  const fileToDataUri = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  };
 
   const handleUpload = async (file: File) => {
     setTrack(file);
@@ -28,30 +36,26 @@ export default function DashboardPage() {
 
     setIsLoading(true);
     setAnalysisResult(null);
-    setMasteredAudioUrl(null); // Reset previous mastering result
-    setReferenceTrackUrl(null); // Reset reference track on new upload
+    setMasteredAudioUrl(null); 
+    setReferenceTrackUrl(null);
 
     try {
-      const formData = new FormData();
-      formData.append('track', file);
+      const dataUri = await fileToDataUri(file);
+      setAudioDataUri(dataUri);
       
-      const result = await analyzeTrackAction(formData);
-
-      if (result.status === 'success') {
-        setAnalysisResult({
-          trackName: file.name,
-          artistName: 'Unknown Artist',
-          genre: result.data.genre,
-          stats: { // Using mock stats for now as per the plan
-            lufs: -12.5,
-            dynamicRange: 8.2,
-            peak: -1.1,
-            stereoWidth: 92,
-          }
-        });
-      } else {
-        throw new Error(result.message);
-      }
+      const result = await analyzeTrackForGenre({ audioDataUri: dataUri });
+      
+      setAnalysisResult({
+        trackName: file.name,
+        artistName: 'Unknown Artist',
+        genre: result.genre,
+        stats: {
+          lufs: -12.5,
+          dynamicRange: 8.2,
+          peak: -1.1,
+          stereoWidth: 92,
+        }
+      });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Не вдалося проаналізувати трек.";
       console.error("Analysis error:", error);
@@ -66,24 +70,15 @@ export default function DashboardPage() {
   };
 
   const handleMastering = async (preset: MasterTrackWithPresetsInput['preset']) => {
-    if (!track) {
-        toast({ title: "Помилка", description: "Спочатку завантажте аудіофайл.", variant: "destructive" });
+    if (!audioDataUri) {
+        toast({ title: "Помилка", description: "Спочатку завантажте та проаналізуйте аудіофайл.", variant: "destructive" });
         return;
     }
     setIsMastering(true);
     try {
-        const formData = new FormData();
-        formData.append('track', track);
-        formData.append('preset', preset);
-
-        const result = await masterTrackAction(formData);
-        
-        if (result.status === 'success') {
-          setMasteredAudioUrl(result.data.masteredAudioUrl);
-          toast({ title: "Успіх!", description: `Трек оброблено з пресетом ${preset}.` });
-        } else {
-          throw new Error(result.message);
-        }
+        const result = await masterTrackWithPresets({ audioDataUri, preset });
+        setMasteredAudioUrl(result.masteredAudioUrl);
+        toast({ title: "Успіх!", description: `Трек оброблено з пресетом ${preset}.` });
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : "Не вдалося обробити трек.";
         console.error("Mastering error:", error);
