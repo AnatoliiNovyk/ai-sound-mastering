@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { masterTrackWithPresets } from '@/ai/flows/master-track-with-presets';
 import formidable from 'formidable';
 import fs from 'fs';
-import { Writable } from 'stream';
 
 // This is an in-memory store for job statuses.
 // In a real production app, you would use a database like Redis or Firestore.
@@ -18,33 +17,14 @@ const jobStore = new Map<string, Job>();
 
 // Helper to parse formidable form
 const formidableParse = async (req: NextRequest): Promise<{ fields: formidable.Fields; files: formidable.Files }> => {
-    const readable = req.body as unknown as NodeJS.ReadableStream;
-    const chunks: any[] = [];
-    
-    for await (const chunk of readable) {
-        chunks.push(chunk);
-    }
-
-    const form = formidable({});
-    
-    // We need to buffer the stream and then write to formidable
-    const buffer = Buffer.concat(chunks);
-    
     return new Promise((resolve, reject) => {
-        const writable = new Writable({
-            write: (chunk, encoding, callback) => {
-                form.parse(Buffer.from(chunk), (err, fields, files) => {
-                    if (err) {
-                        reject(err);
-                        return;
-                    }
-                    resolve({ fields, files });
-                });
-                callback();
+        const form = formidable({});
+        form.parse(req as any, (err, fields, files) => {
+            if (err) {
+                return reject(err);
             }
+            resolve({ fields, files });
         });
-        writable.write(buffer);
-        writable.end();
     });
 };
 
