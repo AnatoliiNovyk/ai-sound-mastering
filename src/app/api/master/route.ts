@@ -17,6 +17,26 @@ const jobStore: Map<
   {status: 'processing' | 'completed' | 'failed'; url?: string; error?: string}
 > = new Map();
 
+// Helper to process the mastering job
+const processMasteringJob = async (
+  jobId: string,
+  audioFile: File,
+  preset: MasterTrackWithPresetsInput['preset']
+) => {
+  try {
+    const buffer = await audioFile.arrayBuffer();
+    const base64 = Buffer.from(buffer).toString('base64');
+    const audioDataUri = `data:${audioFile.type};base64,${base64}`;
+
+    const result = await masterTrackWithPresets({audioDataUri, preset});
+    jobStore.set(jobId, {status: 'completed', url: result.masteredAudioDataUri});
+  } catch (error) {
+    console.error(`Job ${jobId} failed:`, error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    jobStore.set(jobId, {status: 'failed', error: errorMessage});
+  }
+};
+
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
@@ -34,21 +54,8 @@ export async function POST(req: NextRequest) {
     const jobId = crypto.randomUUID();
     jobStore.set(jobId, {status: 'processing'});
 
-    // Process in the background, don't await
-    (async () => {
-      try {
-        const buffer = await audioFile.arrayBuffer();
-        const base64 = Buffer.from(buffer).toString('base64');
-        const audioDataUri = `data:${audioFile.type};base64,${base64}`;
-        
-        const result = await masterTrackWithPresets({audioDataUri, preset});
-        jobStore.set(jobId, {status: 'completed', url: result.masteredAudioDataUri});
-      } catch (error) {
-        console.error(`Job ${jobId} failed:`, error);
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-        jobStore.set(jobId, {status: 'failed', error: errorMessage});
-      }
-    })();
+    // Process in the background, don't block the response
+    processMasteringJob(jobId, audioFile, preset);
 
     return NextResponse.json({jobId});
   } catch (error) {

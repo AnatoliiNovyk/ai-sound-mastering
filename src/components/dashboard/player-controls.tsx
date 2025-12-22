@@ -32,112 +32,102 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl, referenceU
     reference: referenceUrl
   };
 
-  // Determine the current URL based on the active source
   const currentUrl = sources[activeSource];
   
-  // Effect to handle source changes and audio element updates
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-  
-    // Store playback state
+
+    const handleTimeUpdate = () => {
+        if (!isNaN(audio.duration) && isFinite(audio.duration)) {
+            const newProgress = (audio.currentTime / audio.duration) * 100;
+            setProgress([newProgress]);
+            setCurrentTime(audio.currentTime);
+        }
+    };
+    
+    const handleLoadedMetadata = () => {
+        if (!isNaN(audio.duration) && isFinite(audio.duration)) {
+            setDuration(audio.duration);
+        }
+    };
+
+    const handleEnded = () => {
+        setIsPlaying(false);
+        setProgress([0]);
+        setCurrentTime(0);
+        audio.currentTime = 0;
+    };
+
+    audio.addEventListener('timeupdate', handleTimeUpdate);
+    audio.addEventListener('loadedmetadata', handleLoadedMetadata);
+    audio.addEventListener('ended', handleEnded);
+
+    return () => {
+      audio.removeEventListener('timeupdate', handleTimeUpdate);
+      audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
+      audio.removeEventListener('ended', handleEnded);
+    };
+  }, []);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
     const wasPlaying = isPlaying;
     const storedTime = audio.currentTime;
-  
-    // Function to safely play audio
-    const playAudio = () => {
-      const playPromise = audio.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(e => {
-          console.error("Playback error:", e);
-          setIsPlaying(false);
-        });
-      }
-    };
-  
-    // If the active source URL is valid and different from the current src, update it
+    
     if (currentUrl && audio.src !== currentUrl) {
       audio.src = currentUrl;
       audio.load();
-      // Restore playback position and state after the new source is ready
-      audio.onloadeddata = () => {
+
+      const canPlayHandler = () => {
         if (isFinite(storedTime)) {
-            audio.currentTime = storedTime;
+          audio.currentTime = storedTime;
         }
         if (wasPlaying) {
-          playAudio();
+          audio.play().catch(e => {
+            console.error("Playback error after source change:", e);
+            setIsPlaying(false);
+          });
         }
+        audio.removeEventListener('canplay', canPlayHandler);
       };
-    } else if (!currentUrl && audio.src) {
-        // If current source is invalid (e.g. null), pause and reset
-        audio.pause();
-        audio.src = "";
-        setIsPlaying(false);
-    }
-  
-    const handleTimeUpdate = () => {
-      if (audio.duration > 0 && isFinite(audio.duration)) {
-        const newProgress = (audio.currentTime / audio.duration) * 100;
-        setProgress([newProgress]);
-        setCurrentTime(audio.currentTime);
-      }
-    };
-  
-    const handleLoadedData = () => {
-      if (isFinite(audio.duration)) {
-        setDuration(audio.duration);
-      }
-    };
-  
-    const handleEnded = () => {
+
+      audio.addEventListener('canplay', canPlayHandler);
+
+    } else if (!currentUrl) {
+      audio.pause();
+      audio.src = '';
       setIsPlaying(false);
-      setProgress([0]);
-      setCurrentTime(0);
-      audio.currentTime = 0;
-    };
-  
-    audio.addEventListener('timeupdate', handleTimeUpdate);
-    audio.addEventListener('loadeddata', handleLoadedData);
-    audio.addEventListener('ended', handleEnded);
-  
-    return () => {
-      audio.removeEventListener('timeupdate', handleTimeUpdate);
-      audio.removeEventListener('loadeddata', handleLoadedData);
-      audio.removeEventListener('ended', handleEnded);
-      audio.onloadeddata = null; // Clean up the specific handler
-    };
-  }, [currentUrl]); // Rerun only when the final URL changes
+    }
+  }, [currentUrl]);
 
-
-  // Effect to automatically switch to master when it becomes available
   useEffect(() => {
-    if (masteredUrl) {
+    if (masteredUrl && activeSource !== 'master') {
       setActiveSource('master');
-    } else {
-      // If master becomes null (e.g. new upload), switch back to original
+    } else if (!masteredUrl && activeSource === 'master') {
       setActiveSource('original');
     }
   }, [masteredUrl]);
 
   const togglePlay = () => {
-    if (!audioRef.current || !currentUrl) return;
+    const audio = audioRef.current;
+    if (!audio || !currentUrl) return;
 
     if (isPlaying) {
-      audioRef.current.pause();
+      audio.pause();
     } else {
-      audioRef.current.play().catch(e => {
-          console.error("Playback error on toggle:", e);
-          setIsPlaying(false); // Ensure state is correct on error
-      });
+      audio.play().catch(e => console.error("Playback error:", e));
     }
     setIsPlaying(!isPlaying);
   };
 
-
   const handleSeek = (value: number[]) => {
-    if (audioRef.current && isFinite(duration)) {
+    const audio = audioRef.current;
+    if (audio && isFinite(duration)) {
         const newTime = (value[0] / 100) * duration;
-        audioRef.current.currentTime = newTime;
+        audio.currentTime = newTime;
         setCurrentTime(newTime);
         setProgress(value);
     }
@@ -191,7 +181,6 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl, referenceU
         </RadioGroup>
 
       </CardContent>
-      {/* The audio element is now simpler, all logic is in useEffect */}
       <audio ref={audioRef} />
     </Card>
   );
