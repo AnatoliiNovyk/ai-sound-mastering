@@ -97,7 +97,6 @@ export default function DashboardPage() {
       try {
         const response = await fetch(`/api/master?jobId=${jobId}`);
         if (!response.ok) {
-          // Stop polling on server error
           throw new Error('Помилка перевірки статусу завдання.');
         }
 
@@ -118,7 +117,7 @@ export default function DashboardPage() {
         }
         // If status is 'processing', continue polling
       } catch (error) {
-        if (pollingInterval-Ref.current) clearInterval(pollingIntervalRef.current);
+        if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
         setIsMastering(false);
         const errorMessage = error instanceof Error ? error.message : 'Не вдалося виконати мастеринг.';
         console.error('Mastering polling error:', error);
