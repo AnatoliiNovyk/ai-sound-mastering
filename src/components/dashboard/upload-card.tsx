@@ -3,7 +3,7 @@
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { UploadCloud } from 'lucide-react';
-import React from 'react';
+import React, { useRef } from 'react';
 
 interface UploadCardProps {
   onUpload: (file: File) => void;
@@ -11,6 +11,8 @@ interface UploadCardProps {
 }
 
 export function UploadCard({ onUpload, isLoading }: UploadCardProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files && event.target.files[0]) {
       onUpload(event.target.files[0]);
@@ -26,9 +28,18 @@ export function UploadCard({ onUpload, isLoading }: UploadCardProps) {
     event.preventDefault();
     event.stopPropagation();
     if (event.dataTransfer.files && event.dataTransfer.files[0]) {
+      if (fileInputRef.current) {
+        fileInputRef.current.files = event.dataTransfer.files;
+      }
       onUpload(event.dataTransfer.files[0]);
     }
   };
+  
+  const handleButtonClick = () => {
+    if (fileInputRef.current) {
+        fileInputRef.current.click();
+    }
+  }
 
   return (
     <Card className="w-full">
@@ -48,12 +59,18 @@ export function UploadCard({ onUpload, isLoading }: UploadCardProps) {
             <span className="text-xs text-muted-foreground">АБО</span>
             <hr className="w-20" />
           </div>
-          <Button asChild variant="outline">
-            <label htmlFor="file-upload" className="cursor-pointer">
+          <Button type="button" variant="outline" onClick={handleButtonClick}>
               Вибрати файл
-              <input id="file-upload" type="file" className="sr-only" onChange={handleFileChange} accept="audio/*" disabled={isLoading} />
-            </label>
           </Button>
+          <input 
+            id="file-upload" 
+            type="file" 
+            ref={fileInputRef}
+            className="sr-only" 
+            onChange={handleFileChange} 
+            accept="audio/*" 
+            disabled={isLoading} 
+          />
         </div>
       </CardContent>
     </Card>

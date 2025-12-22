@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { AnalysisView, type AnalysisResult } from '@/components/dashboard/analysis-view';
 import { MasteringControls } from '@/components/dashboard/mastering-controls';
 import { PlayerControls } from '@/components/dashboard/player-controls';
@@ -27,6 +27,10 @@ export default function DashboardPage() {
   const [referenceTrackUrl, setReferenceTrackUrl] = useState<string | null>(null);
   const [masteringJobId, setMasteringJobId] = useState<string | null>(null);
   const { toast } = useToast();
+  
+  // Create a ref for the upload form
+  const uploadFormRef = useRef<HTMLFormElement>(null);
+
 
   useEffect(() => {
     let intervalId: NodeJS.Timeout;
@@ -64,6 +68,14 @@ export default function DashboardPage() {
   }, [isMastering, masteringJobId, toast]);
 
   const handleUpload = async (file: File) => {
+    if (!file || file.size === 0) {
+        toast({
+            title: "Помилка",
+            description: "Будь ласка, виберіть дійсний файл.",
+            variant: "destructive",
+        });
+        return;
+    }
     setTrack(file);
     const objectUrl = URL.createObjectURL(file);
     setTrackUrl(objectUrl);
@@ -116,8 +128,15 @@ export default function DashboardPage() {
         description: errorMessage,
         variant: "destructive",
       });
+      // Reset state if analysis fails
+      setTrack(null);
+      setTrackUrl(null);
     } finally {
       setIsLoading(false);
+      // Reset the form to allow re-uploading the same file
+      if(uploadFormRef.current) {
+        uploadFormRef.current.reset();
+      }
     }
   };
 
@@ -165,21 +184,23 @@ export default function DashboardPage() {
   };
 
   const handleReferenceUpload = (file: File) => {
-    setReferenceTrackUrl(URL.createObjectURL(file));
-    toast({ title: "Референс завантажено", description: file.name });
+    if (file && file.size > 0) {
+        setReferenceTrackUrl(URL.createObjectURL(file));
+        toast({ title: "Референс завантажено", description: file.name });
+    }
   };
 
 
   if (!track) {
     return (
       <div className="flex items-center justify-center h-full">
-        <div className="w-full max-w-2xl">
+        <form ref={uploadFormRef} className="w-full max-w-2xl">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold">Ласкаво просимо до AuraMaster</h1>
             <p className="text-muted-foreground">Почніть із завантаження треку для аналізу та мастерингу.</p>
           </div>
-          <UploadCard onUpload={handleUpload} />
-        </div>
+          <UploadCard onUpload={handleUpload} isLoading={isLoading}/>
+        </form>
       </div>
     );
   }
