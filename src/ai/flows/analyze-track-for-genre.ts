@@ -11,6 +11,17 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
+const genreOptions = z.enum([
+  'EDM',
+  'Hip-Hop',
+  'Pop',
+  'Rock',
+  'Classical',
+  'Jazz',
+  'Drum & Bass',
+  'Neurofunk',
+]);
+
 const AnalyzeTrackForGenreInputSchema = z.object({
   audioDataUri: z
     .string()
@@ -21,8 +32,7 @@ const AnalyzeTrackForGenreInputSchema = z.object({
 export type AnalyzeTrackForGenreInput = z.infer<typeof AnalyzeTrackForGenreInputSchema>;
 
 const AnalyzeTrackForGenreOutputSchema = z.object({
-  genre: z.string().describe('The detected genre of the audio track.'),
-  confidence: z.number().describe('The confidence level of the genre detection (0-1).'),
+  genre: genreOptions.describe('The detected genre of the audio track.'),
 });
 export type AnalyzeTrackForGenreOutput = z.infer<typeof AnalyzeTrackForGenreOutputSchema>;
 
@@ -34,11 +44,20 @@ const prompt = ai.definePrompt({
   name: 'analyzeTrackForGenrePrompt',
   input: {schema: AnalyzeTrackForGenreInputSchema},
   output: {schema: AnalyzeTrackForGenreOutputSchema},
-  prompt: `You are an expert in music genre classification. Analyze the provided audio track and determine its genre. Provide a confidence level for your classification.
+  prompt: `You are an expert in music genre classification. Your task is to analyze the provided audio track and classify it into one of the following genres. You must choose only one genre from this list:
+
+- EDM
+- Hip-Hop
+- Pop
+- Rock
+- Classical
+- Jazz
+- Drum & Bass
+- Neurofunk
 
 Audio Track: {{media url=audioDataUri}}
 
-Respond with the genre and confidence level.`,
+Respond with the most appropriate genre from the list.`,
 });
 
 const analyzeTrackForGenreFlow = ai.defineFlow(

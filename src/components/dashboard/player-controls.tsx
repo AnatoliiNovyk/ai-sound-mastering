@@ -8,6 +8,7 @@ import { Slider } from '@/components/ui/slider';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 type AudioSource = 'original' | 'master' | 'reference';
 
@@ -25,6 +26,7 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl, referenceU
   const audioRef = useRef<HTMLAudioElement>(null);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
+  const { toast } = useToast();
   
   const sources: Record<AudioSource, string | null> = {
     original: originalUrl,
@@ -88,6 +90,11 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl, referenceU
         if (wasPlaying) {
           audio.play().catch(e => {
             console.error("Playback error after source change:", e);
+            toast({
+                title: 'Помилка відтворення',
+                description: 'Не вдалося відтворити файл. Можливо, формат не підтримується.',
+                variant: 'destructive',
+            });
             setIsPlaying(false);
           });
         }
@@ -118,7 +125,15 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl, referenceU
     if (isPlaying) {
       audio.pause();
     } else {
-      audio.play().catch(e => console.error("Playback error:", e));
+      audio.play().catch(e => {
+        console.error("Playback error:", e);
+        toast({
+            title: 'Помилка відтворення',
+            description: 'Не вдалося почати відтворення. Перевірте файл.',
+            variant: 'destructive',
+        });
+        setIsPlaying(false);
+      });
     }
     setIsPlaying(!isPlaying);
   };

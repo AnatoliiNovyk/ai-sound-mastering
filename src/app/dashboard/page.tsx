@@ -93,6 +93,15 @@ export default function DashboardPage() {
     }
   };
 
+  const validateAudioUrl = (url: string): Promise<boolean> => {
+    return new Promise((resolve) => {
+        const audio = new Audio();
+        audio.oncanplaythrough = () => resolve(true);
+        audio.onerror = () => resolve(false);
+        audio.src = url;
+    });
+  };
+
   const pollJobStatus = (jobId: string) => {
     pollingIntervalRef.current = setInterval(async () => {
       try {
@@ -105,12 +114,36 @@ export default function DashboardPage() {
 
         if (data.status === 'completed') {
           if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
-          setIsMastering(false);
-          setMasteredTrackUrl(data.url);
-          toast({
-            title: 'Успіх!',
-            description: 'Трек успішно оброблено.',
-          });
+          
+          const newUrl = data.url;
+          if (typeof newUrl === 'string' && newUrl.startsWith('data:audio/')) {
+            const isValidAudio = await validateAudioUrl(newUrl);
+
+            if (isValidAudio) {
+                setMasteredTrackUrl(newUrl);
+                toast({
+                  title: 'Успіх!',
+                  description: 'Трек успішно оброблено.',
+                });
+                setIsMastering(false);
+            } else {
+                console.error('Mastered track failed validation: unable to play');
+                toast({
+                  title: 'Помилка мастерингу',
+                  description: 'Згенерований файл пошкоджено. Спробуйте ще раз.',
+                  variant: 'destructive',
+                });
+                setIsMastering(false);
+            }
+          } else {
+            console.error('Invalid mastered track format received:', newUrl);
+            toast({
+              title: 'Помилка мастерингу',
+              description: 'Отримано некоректні дані від сервера.',
+              variant: 'destructive',
+            });
+            setIsMastering(false);
+          }
         } else if (data.status === 'failed') {
           if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
           setIsMastering(false);
