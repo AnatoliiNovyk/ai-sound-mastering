@@ -17,12 +17,26 @@ interface PlayerControlsProps {
   originalUrl: string | null;
   masteredUrl: string | null;
   referenceUrl: string | null;
+  isPlaying: boolean;
+  onPlayPause: () => void;
+  onStateChange?: (playing: boolean) => void;
+  initialSource?: AudioSource;
+  onSourceChange?: (source: AudioSource) => void; // New prop
 }
 
-export function PlayerControls({ trackName, originalUrl, masteredUrl, referenceUrl }: PlayerControlsProps) {
-  const [isPlaying, setIsPlaying] = useState(false);
+export function PlayerControls({ 
+  trackName, 
+  originalUrl, 
+  masteredUrl, 
+  referenceUrl,
+  isPlaying,
+  onPlayPause,
+  onStateChange,
+  initialSource = 'original',
+  onSourceChange
+}: PlayerControlsProps) {
   const [progress, setProgress] = useState([0]);
-  const [activeSource, setActiveSource] = useState<AudioSource>('original');
+  const [activeSource, setActiveSource] = useState<AudioSource>(initialSource);
   const audioRef = useRef<HTMLAudioElement>(null);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -35,7 +49,28 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl, referenceU
   };
 
   const currentUrl = sources[activeSource];
-  
+
+  // Sync Audio Element with Prop
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (isPlaying && audio.paused) {
+      audio.play().catch(e => {
+        console.error("Playback error:", e);
+        onStateChange?.(false);
+        toast({
+            title: 'Помилка відтворення',
+            description: 'Не вдалося відтворити файл.',
+            variant: 'destructive',
+        });
+      });
+    } else if (!isPlaying && !audio.paused) {
+      audio.pause();
+    }
+  }, [isPlaying, currentUrl]);
+
+  // Handle Audio Events
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -55,7 +90,7 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl, referenceU
     };
 
     const handleEnded = () => {
-        setIsPlaying(false);
+        onStateChange?.(false);
         setProgress([0]);
         setCurrentTime(0);
         audio.currentTime = 0;
@@ -70,73 +105,45 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl, referenceU
       audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
       audio.removeEventListener('ended', handleEnded);
     };
-  }, []);
+  }, [onStateChange]);
 
+  // Handle Source Change (Load & Seek logic)
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-
-    const wasPlaying = isPlaying;
-    const storedTime = audio.currentTime;
     
     if (currentUrl && audio.src !== currentUrl) {
+      const wasPlaying = isPlaying; 
+      const storedTime = audio.currentTime;
+
       audio.src = currentUrl;
       audio.load();
 
       const canPlayHandler = () => {
-        if (isFinite(storedTime)) {
-          audio.currentTime = storedTime;
-        }
-        if (wasPlaying) {
-          audio.play().catch(e => {
-            console.error("Playback error after source change:", e);
-            toast({
-                title: 'Помилка відтворення',
-                description: 'Не вдалося відтворити файл. Можливо, формат не підтримується.',
-                variant: 'destructive',
-            });
-            setIsPlaying(false);
-          });
-        }
-        audio.removeEventListener('canplay', canPlayHandler);
+         if (isFinite(storedTime) && storedTime > 0) {
+             if (activeSource !== 'original') audio.currentTime = storedTime;
+             if (activeSource === 'original' && masteredUrl) audio.currentTime = storedTime; 
+         }
+         
+         if (wasPlaying) {
+             audio.play().catch(() => onStateChange?.(false));
+         }
+         audio.removeEventListener('canplay', canPlayHandler);
       };
-
       audio.addEventListener('canplay', canPlayHandler);
 
     } else if (!currentUrl) {
       audio.pause();
       audio.src = '';
-      setIsPlaying(false);
     }
-  }, [currentUrl]);
+  }, [currentUrl]); 
 
+  // Reset/Set active source when props change (new track or explicit switch)
   useEffect(() => {
-    if (masteredUrl && activeSource !== 'master') {
-      setActiveSource('master');
-    } else if (!masteredUrl && activeSource === 'master') {
-      setActiveSource('original');
-    }
-  }, [masteredUrl]);
-
-  const togglePlay = () => {
-    const audio = audioRef.current;
-    if (!audio || !currentUrl) return;
-
-    if (isPlaying) {
-      audio.pause();
-    } else {
-      audio.play().catch(e => {
-        console.error("Playback error:", e);
-        toast({
-            title: 'Помилка відтворення',
-            description: 'Не вдалося почати відтворення. Перевірте файл.',
-            variant: 'destructive',
-        });
-        setIsPlaying(false);
-      });
-    }
-    setIsPlaying(!isPlaying);
-  };
+      if (initialSource) {
+          setActiveSource(initialSource);
+      }
+  }, [originalUrl, masteredUrl, initialSource]);
 
   const handleSeek = (value: number[]) => {
     const audio = audioRef.current;
@@ -159,7 +166,7 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl, referenceU
     <Card>
       <CardContent className="p-6 flex flex-col sm:flex-row items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={togglePlay} disabled={!currentUrl}>
+          <Button variant="ghost" size="icon" onClick={onPlayPause} disabled={!currentUrl}>
             {isPlaying ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
           </Button>
           <div>
@@ -176,7 +183,11 @@ export function PlayerControls({ trackName, originalUrl, masteredUrl, referenceU
 
         <RadioGroup 
             value={activeSource} 
-            onValueChange={(value) => setActiveSource(value as AudioSource)} 
+            onValueChange={(value) => {
+                const newSource = value as AudioSource;
+                setActiveSource(newSource);
+                onSourceChange?.(newSource);
+            }}
             className="flex items-center gap-4"
         >
             <div className="flex items-center space-x-2">

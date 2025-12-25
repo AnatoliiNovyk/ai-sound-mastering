@@ -8,6 +8,7 @@ export type Track = {
   lufs?: number;
   dynamicRange?: number;
   stereoWidth?: number;
+  url?: string; // URL до аудіофайлу
 };
 
 export type Project = {
@@ -16,6 +17,7 @@ export type Project = {
   tracks: Track[];
   createdAt: string;
   status: 'In Progress' | 'Mastered' | 'Archived';
+  userId?: string; // ID власника
 };
 
 export type Preset = {

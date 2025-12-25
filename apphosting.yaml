@@ -5,3 +5,28 @@ runConfig:
   # Increase this value if you'd like to automatically spin up
   # more instances in response to increased traffic.
   maxInstances: 1
+
+# Secret environment variables are environment variables whose values are
+# read from Cloud Secret Manager secrets. Your backend service account is
+# automatically granted permission to read any secret created in the same
+# project.
+# https://firebase.google.com/docs/app-hosting/configure-backend#secret-environment-variables
+secretEnvironmentVariables:
+  # INSTRUCTIONS:
+  # 1. In the Google Cloud Console for this project, go to Secret Manager:
+  #    https://console.cloud.google.com/security/secret-manager
+  # 2. Create secrets for the following values. The names must match.
+  # 3. Grant the "Secret Manager Secret Accessor" role to your service account if needed.
+  # 4. The values will be available as environment variables in your app.
+
+  - key: GOOGLE_CLIENT_ID
+    secret: GOOGLE_CLIENT_ID # The name of the secret in Secret Manager
+    version: latest # Use the latest version of the secret
+
+  - key: GOOGLE_CLIENT_SECRET
+    secret: GOOGLE_CLIENT_SECRET
+    version: latest
+
+  - key: NEXTAUTH_SECRET
+    secret: NEXTAUTH_SECRET
+    version: latest

@@ -1,11 +1,31 @@
-import Link from 'next/link';
+'use client';
+
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth-context'; 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Waves } from 'lucide-react';
+import { Waves, LogIn, Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
+  const { user, loading, signInWithGoogle } = useAuth();
+  const router = useRouter();
+
+  // Автоматичний редірект для залогінених (Mock Auth працює миттєво)
+  useEffect(() => {
+    if (!loading && user) {
+      router.push('/dashboard');
+    }
+  }, [user, loading, router]);
+
+  if (loading) {
+     return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <div className="w-full h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
@@ -14,32 +34,22 @@ export default function LoginPage() {
             <Waves className="h-10 w-10 text-primary" />
           </div>
           <CardTitle className="text-3xl">AuraMaster</CardTitle>
-          <CardDescription>Sign in to your account to continue</CardDescription>
+          <CardDescription>Увійдіть, щоб почати мастеринг (DEV MODE)</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" placeholder="m@example.com" required />
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center">
-                <Label htmlFor="password">Password</Label>
-                <Link href="#" className="ml-auto inline-block text-sm underline">
-                  Forgot password?
-                </Link>
-              </div>
-              <Input id="password" type="password" required />
-            </div>
-            <Button type="submit" className="w-full" asChild>
-              <Link href="/dashboard">Sign In</Link>
+            <Button 
+              className="w-full" 
+              onClick={signInWithGoogle}
+              size="lg"
+            >
+              <LogIn className="mr-2 h-4 w-4" />
+              Увійти (Mock Auth)
             </Button>
-          </div>
-          <div className="mt-4 text-center text-sm">
-            Don&apos;t have an account?{' '}
-            <Link href="#" className="underline">
-              Sign up
-            </Link>
+            
+            <p className="text-xs text-center text-muted-foreground mt-4">
+              Використовується тестовий вхід для розробки.
+            </p>
           </div>
         </CardContent>
       </Card>
